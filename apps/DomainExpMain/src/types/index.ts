@@ -30,7 +30,7 @@ export interface DomainItem {
   autoRenew: boolean;
   registrationDate?: string;
   expiresAt: string;
-  daysRemaining: number;
+  daysRemaining?: number;
   renewalPrice: number;
   currency: string;
   status: 'safe' | 'warning' | 'critical';

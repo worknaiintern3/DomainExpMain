@@ -21,6 +21,7 @@ import { PrivacyModule } from './privacy/privacy.module';
 import { PlayStoreModule } from './play-store/play-store.module';
 import { SettingsModule } from './settings/settings.module';
 import { BillingModule } from './billing/billing.module';
+import { SupportModule } from './support/support.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { BillingModule } from './billing/billing.module';
     PlayStoreModule,
     SettingsModule,
     BillingModule,
+    SupportModule,
   ],
   providers: [
     {

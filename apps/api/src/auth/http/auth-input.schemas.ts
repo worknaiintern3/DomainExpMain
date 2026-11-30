@@ -72,3 +72,10 @@ export const AddPasswordRequestSchema = z
     password: BoundedPasswordSchema.min(8),
   })
   .strict();
+
+export const ChangePasswordRequestSchema = z
+  .object({
+    currentPassword: BoundedPasswordSchema,
+    newPassword: BoundedPasswordSchema.min(8),
+  })
+  .strict();

@@ -43,4 +43,39 @@ export class MongoPasswordCredentialRepository implements PasswordCredentialStor
       throw new AccountPersistenceError();
     }
   }
+
+  async findPasswordHash(userId: string): Promise<string | null> {
+    const collections = this.database.collections;
+    if (!collections) {
+      throw new AccountPersistenceError();
+    }
+
+    try {
+      const doc = await collections.passwordCredentials.findOne({ userId });
+      return doc?.passwordHash ?? null;
+    } catch {
+      throw new AccountPersistenceError();
+    }
+  }
+
+  async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
+    const collections = this.database.collections;
+    if (!collections) {
+      throw new AccountPersistenceError();
+    }
+
+    try {
+      await collections.passwordCredentials.updateOne(
+        { userId },
+        {
+          $set: {
+            passwordHash,
+            updatedAt: new Date(),
+          },
+        },
+      );
+    } catch {
+      throw new AccountPersistenceError();
+    }
+  }
 }

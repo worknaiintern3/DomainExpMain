@@ -298,4 +298,6 @@ export {
   type SanitizedMongoConfiguration,
 } from './mongo';
 export * from './schema/notifications';
+export * from './schema/support';
+export * from './schema/billing';
 

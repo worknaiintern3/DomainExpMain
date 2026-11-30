@@ -165,4 +165,18 @@ describe('apiRequest', () => {
     })).rejects.toBeInstanceOf(ApiError);
     expect(refreshAccessToken).not.toHaveBeenCalled();
   });
+
+  it('surfaces a structured ApiError when the network request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    const error = await apiRequest('/billing/plans', { authenticated: false }).catch(
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 503,
+      title: 'Network Error',
+    });
+    expect((error as ApiError).detail).toContain('Unable to connect to DomainExpert API server');
+  });
 });

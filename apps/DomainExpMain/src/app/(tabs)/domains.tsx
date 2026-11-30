@@ -331,7 +331,7 @@ export default function DomainsScreen() {
           const expDays = calculateDaysRemaining(domain.expiresAt);
           const daysCount = expDays !== undefined
             ? expDays
-            : domain.daysRemaining !== undefined
+            : domain.expiresAt && domain.daysRemaining !== undefined
             ? domain.daysRemaining
             : undefined;
 

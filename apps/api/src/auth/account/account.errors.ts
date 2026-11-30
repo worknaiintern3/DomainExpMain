@@ -30,3 +30,21 @@ export class AccountPersistenceError extends Error {
     this.name = 'AccountPersistenceError';
   }
 }
+
+export class InvalidCurrentPasswordError extends Error {
+  readonly code = 'INVALID_CURRENT_PASSWORD';
+
+  constructor() {
+    super('Current password is incorrect.');
+    this.name = 'InvalidCurrentPasswordError';
+  }
+}
+
+export class PasswordNotSetError extends Error {
+  readonly code = 'PASSWORD_NOT_SET';
+
+  constructor() {
+    super('No password is set for this account yet. Use Add Password instead.');
+    this.name = 'PasswordNotSetError';
+  }
+}

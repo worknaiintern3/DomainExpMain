@@ -47,6 +47,11 @@ export interface MongoCollections {
   notificationHistory: Collection<schema.NotificationHistoryItem>;
   assetExpiries: Collection<schema.AssetExpiry>;
   schedulerLocks: Collection<schema.SchedulerLock>;
+  supportTickets: Collection<schema.SupportTicket>;
+  adminNotifications: Collection<schema.AdminNotification>;
+  billingPlans: Collection<schema.BillingPlan>;
+  billingConfig: Collection<schema.BillingPaywallConfig>;
+  billingSubscriptions: Collection<schema.BillingSubscriptionRecord>;
 }
 
 export function getMongoCollections(db: Db): MongoCollections {
@@ -155,6 +160,21 @@ export function getMongoCollections(db: Db): MongoCollections {
     ),
     schedulerLocks: db.collection<schema.SchedulerLock>(
       MONGO_COLLECTIONS.SCHEDULER_LOCKS,
+    ),
+    supportTickets: db.collection<schema.SupportTicket>(
+      MONGO_COLLECTIONS.SUPPORT_TICKETS,
+    ),
+    adminNotifications: db.collection<schema.AdminNotification>(
+      MONGO_COLLECTIONS.ADMIN_NOTIFICATIONS,
+    ),
+    billingPlans: db.collection<schema.BillingPlan>(
+      MONGO_COLLECTIONS.BILLING_PLANS,
+    ),
+    billingConfig: db.collection<schema.BillingPaywallConfig>(
+      MONGO_COLLECTIONS.BILLING_CONFIG,
+    ),
+    billingSubscriptions: db.collection<schema.BillingSubscriptionRecord>(
+      MONGO_COLLECTIONS.BILLING_SUBSCRIPTIONS,
     ),
   };
 }

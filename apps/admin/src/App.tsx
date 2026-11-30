@@ -14,7 +14,9 @@ import { MobileFleetPage } from './pages/MobileFleetPage';
 import { MobileHomeLayoutPage } from './pages/MobileHomeLayoutPage';
 import { MobileNavigationPage } from './pages/MobileNavigationPage';
 import { MobileVersionsPage } from './pages/MobileVersionsPage';
+import { BillingPlansPage } from './pages/BillingPlansPage';
 import { PlatformOverviewPage } from './pages/PlatformOverviewPage';
+import { SupportTicketsPage } from './pages/SupportTicketsPage';
 import { UsersManagementPage } from './pages/UsersManagementPage';
 import { WebDomainsPage } from './pages/WebDomainsPage';
 import { WebServersPage } from './pages/WebServersPage';
@@ -50,6 +52,8 @@ export const App: React.FC = () => {
               <Route path="/versions" element={<MobileVersionsPage />} />
 
               {/* Operations & System */}
+              <Route path="/billing" element={<BillingPlansPage />} />
+              <Route path="/tickets" element={<SupportTicketsPage />} />
               <Route path="/audit-logs" element={<MobileAuditLogsPage />} />
               <Route path="/settings" element={<AdminSettingsPage />} />
             </Route>

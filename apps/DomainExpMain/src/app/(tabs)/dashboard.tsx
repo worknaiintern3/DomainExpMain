@@ -823,7 +823,7 @@ export default function DashboardScreen() {
                         {domain.name}
                       </Text>
                       <Text style={[styles.activitySubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                        {domain.registrar || 'Authoritative Registry'} • {days <= 0 ? 'Expired' : `${days}d remaining`}
+                        {domain.registrar || 'Authoritative Registry'} • {days === undefined ? 'Active' : days <= 0 ? 'Expired' : `${days}d remaining`}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>

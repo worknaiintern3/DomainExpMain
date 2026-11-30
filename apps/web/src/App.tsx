@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthContext';
@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell';
 import { AccountsPage } from './pages/AccountsPage';
 import { ActivitiesPage } from './pages/ActivitiesPage';
 import { AlertsPage } from './pages/AlertsPage';
+import { BillingPage } from './pages/BillingPage';
 import { CloudResourcesPage } from './pages/CloudResourcesPage';
 import { DomainDetailPage } from './pages/DomainDetailPage';
 import { DomainIntelligencePage } from './pages/DomainIntelligencePage';
@@ -71,6 +72,7 @@ export const App: React.FC = () => (
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/accounts/:accountId" element={<ProviderDetailPage />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/billing" element={<BillingPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/activities" element={<ActivitiesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

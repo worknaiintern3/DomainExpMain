@@ -1,4 +1,9 @@
-import { API_CONFIG } from '../constants/config';
+import { Platform } from 'react-native';
+import {
+  API_CONFIG,
+  getLocalApiCandidates,
+  isPrivateOrLocalUrl,
+} from '../constants/config';
 import { getItem, setItem, deleteItem, STORAGE_KEYS } from './storage';
 
 export class ApiError extends Error {
@@ -22,12 +27,15 @@ export interface ApiRequestOptions {
   readonly workspaceId?: string;
   readonly auth?: boolean;
   readonly retryOnUnauthorized?: boolean;
+  readonly retryOnLocalDiscovery?: boolean;
 }
 
 let cachedAccessToken: string | null = null;
 let cachedWorkspaceId: string | undefined;
 let customApiUrl: string | null = null;
+let verifiedLocalApiUrl: string | null = null;
 let inflightRefresh: Promise<string | null> | null = null;
+let inflightLocalDiscovery: Promise<string | null> | null = null;
 
 export function setApiAccessToken(token: string | null): void {
   cachedAccessToken = token;
@@ -93,11 +101,86 @@ export function isJwtExpired(token: string | null | undefined): boolean {
 }
 
 export function getEffectiveApiUrl(): string {
-  return (customApiUrl || API_CONFIG.DEFAULT_API_URL).replace(/\/+$/, '');
+  return (customApiUrl || verifiedLocalApiUrl || API_CONFIG.DEFAULT_API_URL).replace(/\/+$/, '');
+}
+
+async function probeLocalApiUrl(baseUrl: string): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${baseUrl}/billing/plans`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (response.status < 500) {
+      return baseUrl;
+    }
+    throw new Error(`HTTP ${response.status}`);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function firstResolved(promises: Promise<string>[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (promises.length === 0) {
+      reject(new Error('No candidates'));
+      return;
+    }
+    let settled = false;
+    let failures = 0;
+    for (const p of promises) {
+      p.then(
+        (val) => {
+          if (!settled) {
+            settled = true;
+            resolve(val);
+          }
+        },
+        () => {
+          failures += 1;
+          if (!settled && failures === promises.length) {
+            reject(new Error('All local API candidates unreachable'));
+          }
+        },
+      );
+    }
+  });
+}
+
+async function ensureReachableLocalApiUrl(force = false): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const activeUrl = customApiUrl || verifiedLocalApiUrl || API_CONFIG.DEFAULT_API_URL;
+  if (!isPrivateOrLocalUrl(activeUrl)) {
+    return null;
+  }
+  if (!force && verifiedLocalApiUrl) {
+    return verifiedLocalApiUrl;
+  }
+  if (inflightLocalDiscovery) {
+    return inflightLocalDiscovery;
+  }
+
+  inflightLocalDiscovery = (async () => {
+    try {
+      const candidates = getLocalApiCandidates();
+      const found = await firstResolved(candidates.map((url) => probeLocalApiUrl(url)));
+      verifiedLocalApiUrl = found;
+      return found;
+    } catch {
+      return null;
+    } finally {
+      inflightLocalDiscovery = null;
+    }
+  })();
+
+  return inflightLocalDiscovery;
 }
 
 export async function bootstrapMobileSession(email?: string): Promise<boolean> {
   try {
+    await ensureReachableLocalApiUrl();
     const baseUrl = getEffectiveApiUrl();
     const response = await fetch(`${baseUrl}/mobile/session`, {
       method: 'POST',
@@ -144,13 +227,12 @@ export async function bootstrapMobileSession(email?: string): Promise<boolean> {
 }
 
 export async function initApiClient(): Promise<void> {
+  // Always honor the build/env-configured API URL instead of stale stored overrides
   const savedUrl = await getItem(STORAGE_KEYS.API_URL);
-  if (savedUrl && !savedUrl.includes('app.domainexp.info')) {
-    customApiUrl = savedUrl;
-  } else if (savedUrl && savedUrl.includes('app.domainexp.info')) {
+  if (savedUrl) {
     await deleteItem(STORAGE_KEYS.API_URL);
-    customApiUrl = null;
   }
+  customApiUrl = null;
 
   const token = await getItem(STORAGE_KEYS.ACCESS_TOKEN);
   if (token && !isJwtExpired(token)) {
@@ -164,6 +246,8 @@ export async function initApiClient(): Promise<void> {
   if (wsId) {
     cachedWorkspaceId = wsId;
   }
+
+  void ensureReachableLocalApiUrl();
 }
 
 function resolveUrl(path: string): string {
@@ -181,6 +265,7 @@ async function runSingleFlightRefresh(): Promise<string | null> {
     try {
       const refreshToken = await getItem(STORAGE_KEYS.REFRESH_TOKEN);
       if (refreshToken) {
+        await ensureReachableLocalApiUrl();
         const response = await fetch(resolveUrl('/auth/refresh'), {
           method: 'POST',
           headers: {
@@ -253,6 +338,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.TIMEOUT_MS);
 
   try {
+    await ensureReachableLocalApiUrl();
     const response = await fetch(resolveUrl(path), {
       method,
       headers,
@@ -304,12 +390,26 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       throw error;
     }
     const isAbort = (error as Error)?.name === 'AbortError';
+
+    if (
+      !isAbort &&
+      Platform.OS !== 'web' &&
+      options.retryOnLocalDiscovery !== false &&
+      isPrivateOrLocalUrl(getEffectiveApiUrl())
+    ) {
+      verifiedLocalApiUrl = null;
+      const rediscovered = await ensureReachableLocalApiUrl(true);
+      if (rediscovered) {
+        return apiRequest<T>(path, { ...options, retryOnLocalDiscovery: false });
+      }
+    }
+
     throw new ApiError(
       isAbort ? 408 : 503,
       isAbort ? 'Timeout' : 'Network Error',
       isAbort
         ? 'Request timed out. Please check your network connection.'
-        : 'Unable to connect to DomainExpert API server.',
+        : `Unable to connect to DomainExpert API server (${getEffectiveApiUrl()}). Ensure both devices are on the same Wi-Fi and API server is running on port 4000.`,
     );
   }
 }

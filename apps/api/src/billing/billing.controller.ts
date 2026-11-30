@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   HttpCode,
   Inject,
   Logger,
@@ -19,6 +20,58 @@ export class BillingController {
   private readonly logger = new Logger(BillingController.name);
 
   constructor(@Inject(DatabaseService) private readonly databaseService: DatabaseService) {}
+
+  @Get('summary')
+  async getBillingSummary(@Req() req: AuthenticatedRequest) {
+    const userId = req.authPrincipal?.userId;
+    if (!userId) {
+      throw new BadRequestException('User authentication required');
+    }
+
+    const cols = this.databaseService.collections;
+    if (!cols) {
+      throw new ServiceUnavailableException('Database unavailable');
+    }
+
+    const user = await cols.users.findOne({ id: userId } as any);
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    const memberships = await cols.workspaceMembers.find({ userId } as any).toArray();
+    const workspaceIds = memberships.map((m: any) => m.workspaceId).filter(Boolean);
+
+    const [domainsCount, serversCount] = workspaceIds.length
+      ? await Promise.all([
+          cols.domains.countDocuments({ workspaceId: { $in: workspaceIds } } as any),
+          cols.servers.countDocuments({ workspaceId: { $in: workspaceIds } } as any),
+        ])
+      : [0, 0];
+
+    const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+    const userAny = user as any;
+
+    return {
+      planName: userAny.planName || 'Enterprise Pro Plan',
+      planStatus: userAny.planStatus || 'ACTIVE',
+      priceMonthlyUsd: typeof userAny.priceMonthlyUsd === 'number' ? userAny.priceMonthlyUsd : 29,
+      billingEmail: user.email,
+      stripeCustomerId: userAny.stripeCustomerId || null,
+      stripeConfigured,
+      usage: {
+        domainsCount,
+        serversCount,
+        workspacesCount: workspaceIds.length,
+      },
+      features: [
+        'Unlimited Monitored Domains',
+        '30-Second Uptime Healthchecks',
+        'Automated DNS & WHOIS Intelligence',
+        'Multi-Workspace Team Access',
+      ],
+      invoices: Array.isArray(userAny.invoices) ? userAny.invoices : [],
+    };
+  }
 
   @Post('portal-session')
   @HttpCode(200)

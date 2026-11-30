@@ -49,6 +49,8 @@ export default function RegisterScreen() {
   const { register, isLoading } = useAuth();
 
   const scrollViewRef = useRef<any>(null);
+  const formContainerYRef = useRef(0);
+  const passwordYRef = useRef(0);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,15 +63,13 @@ export default function RegisterScreen() {
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
       (e) => {
         setKeyboardHeight(e.endCoordinates.height);
-        setTimeout(() => {
-          scrollViewRef.current?.scrollToEnd({ animated: true });
-        }, 100);
       }
     );
     const hideSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
       () => {
         setKeyboardHeight(0);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
       }
     );
     return () => {
@@ -113,7 +113,7 @@ export default function RegisterScreen() {
     >
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           ref={scrollViewRef}
@@ -144,7 +144,12 @@ export default function RegisterScreen() {
           </View>
 
           {/* Form Content */}
-          <View style={styles.formContainer}>
+          <View
+            style={styles.formContainer}
+            onLayout={(e) => {
+              formContainerYRef.current = e.nativeEvent.layout.y;
+            }}
+          >
             {errorMessage && (
               <View style={styles.errorBanner}>
                 <Text style={styles.errorText}>⚠️ {errorMessage}</Text>
@@ -165,11 +170,6 @@ export default function RegisterScreen() {
                   onChangeText={(text) => {
                     setDisplayName(text);
                     if (errorMessage) setErrorMessage(null);
-                  }}
-                  onFocus={() => {
-                    setTimeout(() => {
-                      scrollViewRef.current?.scrollTo({ y: 140, animated: true });
-                    }, 120);
                   }}
                   autoCapitalize="words"
                   autoCorrect={false}
@@ -193,11 +193,6 @@ export default function RegisterScreen() {
                     setEmail(text);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  onFocus={() => {
-                    setTimeout(() => {
-                      scrollViewRef.current?.scrollTo({ y: 190, animated: true });
-                    }, 120);
-                  }}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
@@ -207,7 +202,12 @@ export default function RegisterScreen() {
             </View>
 
             {/* Password */}
-            <View style={styles.inputGroup}>
+            <View
+              style={styles.inputGroup}
+              onLayout={(e) => {
+                passwordYRef.current = e.nativeEvent.layout.y;
+              }}
+            >
               <Text style={styles.label}>PASSWORD (MIN. 8 CHARACTERS)</Text>
               <View style={styles.inputRow}>
                 <Text style={styles.inputPrefixIcon}>🔒</Text>
@@ -223,8 +223,9 @@ export default function RegisterScreen() {
                   }}
                   onFocus={() => {
                     setTimeout(() => {
-                      scrollViewRef.current?.scrollToEnd({ animated: true });
-                    }, 120);
+                      const targetY = Math.max(0, formContainerYRef.current + passwordYRef.current - 120);
+                      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+                    }, 180);
                   }}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"

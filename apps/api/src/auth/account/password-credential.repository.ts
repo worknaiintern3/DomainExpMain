@@ -74,4 +74,29 @@ implements PasswordCredentialStore {
       throw new AccountPersistenceError();
     }
   }
+
+  async findPasswordHash(userId: string): Promise<string | null> {
+    try {
+      const [row] = await this.host.database
+        .select({ passwordHash: passwordCredentials.passwordHash })
+        .from(passwordCredentials)
+        .where(eq(passwordCredentials.userId, userId))
+        .limit(1);
+
+      return row?.passwordHash ?? null;
+    } catch {
+      throw new AccountPersistenceError();
+    }
+  }
+
+  async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
+    try {
+      await this.host.database
+        .update(passwordCredentials)
+        .set({ passwordHash, updatedAt: new Date() })
+        .where(eq(passwordCredentials.userId, userId));
+    } catch {
+      throw new AccountPersistenceError();
+    }
+  }
 }

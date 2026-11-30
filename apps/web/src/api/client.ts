@@ -4,12 +4,29 @@ function getApiBasePath(): string {
     const envBase = env?.['VITE_API_BASE_URL'];
     if (envBase && envBase.trim()) {
       const clean = envBase.trim().replace(/\/+$/, '');
-      return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+      const resolved = clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+      if (
+        typeof window !== 'undefined' &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(resolved) &&
+        window.location.hostname !== 'localhost'
+      ) {
+        return '/api/v1';
+      }
+      return resolved;
     }
   } catch {
     // fallback
   }
   return '/api/v1';
+}
+
+function isLocalApiTarget(url: string): boolean {
+  return (
+    url === '/api/v1' ||
+    /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?(\/|$)/i.test(
+      url,
+    )
+  );
 }
 
 interface AuthBridge {
@@ -192,11 +209,38 @@ async function executeRequest<T>(
 
   const basePath = getApiBasePath();
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  let response = await fetch(`${basePath}${normalizedPath}`, {
+  const requestInitPayload: RequestInit = {
     ...requestInit,
     body: body === undefined ? undefined : JSON.stringify(body),
     headers,
-  });
+  };
+
+  let response: Response;
+  try {
+    response = await fetch(`${basePath}${normalizedPath}`, requestInitPayload);
+  } catch (err) {
+    const isAbort = (err as Error)?.name === 'AbortError' || requestInit.signal?.aborted;
+    if (isAbort) {
+      throw err;
+    }
+    if (typeof window !== 'undefined' && basePath !== '/api/v1' && isLocalApiTarget(basePath)) {
+      try {
+        response = await fetch(`/api/v1${normalizedPath}`, requestInitPayload);
+      } catch {
+        throw new ApiError({
+          detail: 'Unable to connect to DomainExpert API server. Ensure the local backend is running on port 4000.',
+          status: 503,
+          title: 'Network Error',
+        });
+      }
+    } else {
+      throw new ApiError({
+        detail: 'Unable to connect to DomainExpert API server. Please check your connection and backend status.',
+        status: 503,
+        title: 'Network Error',
+      });
+    }
+  }
 
   if (
     response.status === 429 &&

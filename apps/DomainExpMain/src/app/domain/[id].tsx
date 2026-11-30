@@ -1774,118 +1774,142 @@ export default function DomainDetailsScreen() {
         </View>
 
         {/* 6. LIVE DNS INTELLIGENCE Card (WhoisFreaks) */}
-        <View
-          style={[
-            styles.cardBox,
-            {
-              backgroundColor: isDark ? '#111827' : '#ffffff',
-              borderColor: isDark ? '#1f2937' : '#f1f5f9',
-            },
-          ]}
-        >
-          <View style={styles.sectionHeaderRow}>
-            <View style={[styles.sectionHeaderDot, { backgroundColor: '#3b82f6' }]} />
-            <Text style={[styles.sectionHeaderText, { color: colors.textSecondary }]}>
-              LIVE DNS RECORDS (WHOISFREAKS)
-            </Text>
-            <View style={{ flex: 1 }} />
-            {liveInfo?.dnsRecords && Array.isArray(liveInfo.dnsRecords) && liveInfo.dnsRecords.length > 0 ? (
-              <View
-                style={{
-                  backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#eff6ff',
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                  borderRadius: 10,
-                }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#3b82f6' }}>
-                  {liveInfo.dnsRecords.length} records
+        {(() => {
+          const ESSENTIAL_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT'] as const;
+          const TYPE_ORDER: Record<string, number> = { A: 0, AAAA: 1, CNAME: 2, MX: 3, NS: 4, TXT: 5 };
+          const seen = new Set<string>();
+          const essentialRecords = (Array.isArray(liveInfo?.dnsRecords) ? liveInfo.dnsRecords : [])
+            .filter((rec) => {
+              const t = (rec.dnsType || '').toUpperCase();
+              if (!ESSENTIAL_TYPES.includes(t as any)) return false;
+              const val = (rec.address || rec.target || rec.text || '').trim();
+              if (!val) return false;
+              const key = `${t}::${val.toLowerCase()}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .sort((a, b) => (TYPE_ORDER[(a.dnsType || '').toUpperCase()] ?? 99) - (TYPE_ORDER[(b.dnsType || '').toUpperCase()] ?? 99))
+            .slice(0, 12);
+
+          return (
+            <View
+              style={[
+                styles.cardBox,
+                {
+                  backgroundColor: isDark ? '#111827' : '#ffffff',
+                  borderColor: isDark ? '#1f2937' : '#f1f5f9',
+                },
+              ]}
+            >
+              <View style={styles.sectionHeaderRow}>
+                <View style={[styles.sectionHeaderDot, { backgroundColor: '#3b82f6' }]} />
+                <Text style={[styles.sectionHeaderText, { color: colors.textSecondary }]}>
+                  ESSENTIAL DNS RECORDS
                 </Text>
-              </View>
-            ) : null}
-          </View>
-          <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#1f2937' : '#f1f5f9' }]} />
-
-          {liveInfo?.dnsRecords && Array.isArray(liveInfo.dnsRecords) && liveInfo.dnsRecords.length > 0 ? (
-            <View style={{ gap: 8 }}>
-              {liveInfo.dnsRecords.slice(0, 10).map((rec, idx) => {
-                const badgeColor =
-                  rec.dnsType === 'A'
-                    ? '#2563eb'
-                    : rec.dnsType === 'AAAA'
-                    ? '#0284c7'
-                    : rec.dnsType === 'MX'
-                    ? '#7c3aed'
-                    : rec.dnsType === 'TXT'
-                    ? '#d97706'
-                    : rec.dnsType === 'NS'
-                    ? '#059669'
-                    : '#475569';
-                const bgBadge = isDark ? `${badgeColor}25` : `${badgeColor}15`;
-                const val = rec.address || rec.target || rec.text || '-';
-
-                return (
+                <View style={{ flex: 1 }} />
+                {essentialRecords.length > 0 ? (
                   <View
-                    key={idx}
                     style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingVertical: 6,
-                      borderBottomWidth: idx < Math.min(liveInfo.dnsRecords?.length || 0, 10) - 1 ? 1 : 0,
-                      borderBottomColor: isDark ? '#1f2937' : '#f8fafc',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#eff6ff',
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 10,
                     }}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                      <View
-                        style={{
-                          backgroundColor: bgBadge,
-                          paddingHorizontal: 6,
-                          paddingVertical: 2,
-                          borderRadius: 4,
-                          minWidth: 42,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: badgeColor }}>
-                          {rec.dnsType}
-                        </Text>
-                      </View>
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: '600',
-                          color: colors.text,
-                          flex: 1,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {typeof rec.priority === 'number' ? `[${rec.priority}] ` : ''}
-                        {val}
-                      </Text>
-                    </View>
-                    {rec.ttl ? (
-                      <Text style={{ fontSize: 11, color: colors.textSecondary, marginLeft: 8 }}>
-                        {rec.ttl}s
-                      </Text>
-                    ) : null}
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#3b82f6' }}>
+                      {essentialRecords.length} essential
+                    </Text>
                   </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={{ gap: 8 }}>
-              <View style={styles.dataRow}>
-                <Text style={[styles.dataLabel, { color: colors.textSecondary }]}>Primary A Record</Text>
-                <Text style={[styles.dataValue, { color: colors.text }]}>{liveInfo?.ip || 'Resolving...'}</Text>
+                ) : null}
               </View>
-              <View style={styles.dataRow}>
-                <Text style={[styles.dataLabel, { color: colors.textSecondary }]}>TTL</Text>
-                <Text style={[styles.dataValue, { color: colors.text }]}>{liveInfo?.ttl || 300} seconds</Text>
-              </View>
+              <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#1f2937' : '#f1f5f9' }]} />
+
+              {essentialRecords.length > 0 ? (
+                <View style={{ gap: 8 }}>
+                  {essentialRecords.map((rec, idx) => {
+                    const typeUpper = (rec.dnsType || '').toUpperCase();
+                    const badgeColor =
+                      typeUpper === 'A'
+                        ? '#2563eb'
+                        : typeUpper === 'AAAA'
+                        ? '#0284c7'
+                        : typeUpper === 'CNAME'
+                        ? '#0891b2'
+                        : typeUpper === 'MX'
+                        ? '#7c3aed'
+                        : typeUpper === 'TXT'
+                        ? '#d97706'
+                        : typeUpper === 'NS'
+                        ? '#059669'
+                        : '#475569';
+                    const bgBadge = isDark ? `${badgeColor}25` : `${badgeColor}15`;
+                    const val = rec.address || rec.target || rec.text || '-';
+
+                    return (
+                      <View
+                        key={`${typeUpper}-${idx}`}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingVertical: 6,
+                          borderBottomWidth: idx < essentialRecords.length - 1 ? 1 : 0,
+                          borderBottomColor: isDark ? '#1f2937' : '#f8fafc',
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                          <View
+                            style={{
+                              backgroundColor: bgBadge,
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 4,
+                              minWidth: 46,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: badgeColor }}>
+                              {typeUpper}
+                            </Text>
+                          </View>
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '600',
+                              color: colors.text,
+                              flex: 1,
+                            }}
+                            numberOfLines={2}
+                          >
+                            {typeof rec.priority === 'number' ? `[${rec.priority}] ` : ''}
+                            {val}
+                          </Text>
+                        </View>
+                        {rec.ttl ? (
+                          <Text style={{ fontSize: 11, color: colors.textSecondary, marginLeft: 8 }}>
+                            {rec.ttl}s
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={{ gap: 8 }}>
+                  <View style={styles.dataRow}>
+                    <Text style={[styles.dataLabel, { color: colors.textSecondary }]}>Primary A Record</Text>
+                    <Text style={[styles.dataValue, { color: colors.text }]}>{liveInfo?.ip || 'Resolving...'}</Text>
+                  </View>
+                  <View style={styles.dataRow}>
+                    <Text style={[styles.dataLabel, { color: colors.textSecondary }]}>TTL</Text>
+                    <Text style={[styles.dataValue, { color: colors.text }]}>{liveInfo?.ttl || 300} seconds</Text>
+                  </View>
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          );
+        })()}
 
         {/* 7. SSL CERTIFICATE Section Card */}
         <View

@@ -42,6 +42,11 @@ export const MONGO_COLLECTIONS = {
   NOTIFICATION_HISTORY: 'notificationHistory',
   ASSET_EXPIRIES: 'assetExpiries',
   SCHEDULER_LOCKS: 'schedulerLocks',
+  SUPPORT_TICKETS: 'supportTickets',
+  ADMIN_NOTIFICATIONS: 'adminNotifications',
+  BILLING_PLANS: 'billingPlans',
+  BILLING_CONFIG: 'billingConfig',
+  BILLING_SUBSCRIPTIONS: 'billingSubscriptions',
 } as const;
 
 export async function ensureMongoIndexes(db: Db): Promise<void> {
@@ -298,5 +303,33 @@ export async function ensureMongoIndexes(db: Db): Promise<void> {
 
   await db.collection(MONGO_COLLECTIONS.SCHEDULER_LOCKS).createIndexes([
     { key: { id: 1 }, unique: true, name: 'scheduler_locks_id_unique' },
+  ]);
+
+  // Support Tickets & Admin Notifications
+  await db.collection(MONGO_COLLECTIONS.SUPPORT_TICKETS).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'support_tickets_id_unique' },
+    { key: { ticketNumber: 1 }, unique: true, name: 'support_tickets_number_unique' },
+    { key: { userId: 1, createdAt: -1 }, name: 'support_tickets_user_created_idx' },
+    { key: { status: 1, createdAt: -1 }, name: 'support_tickets_status_created_idx' },
+  ]);
+
+  await db.collection(MONGO_COLLECTIONS.ADMIN_NOTIFICATIONS).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'admin_notifications_id_unique' },
+    { key: { isRead: 1, createdAt: -1 }, name: 'admin_notifications_read_created_idx' },
+  ]);
+
+  // Billing Plans, Paywall Config & Subscriptions
+  await db.collection(MONGO_COLLECTIONS.BILLING_PLANS).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'billing_plans_id_unique' },
+    { key: { sortOrder: 1 }, name: 'billing_plans_sort_idx' },
+  ]);
+
+  await db.collection(MONGO_COLLECTIONS.BILLING_CONFIG).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'billing_config_id_unique' },
+  ]);
+
+  await db.collection(MONGO_COLLECTIONS.BILLING_SUBSCRIPTIONS).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'billing_subscriptions_id_unique' },
+    { key: { userId: 1, createdAt: -1 }, name: 'billing_subscriptions_user_idx' },
   ]);
 }

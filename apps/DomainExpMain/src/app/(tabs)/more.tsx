@@ -18,6 +18,7 @@ import {
   Linking,
   useWindowDimensions,
 } from 'react-native';
+
 import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,6 +53,14 @@ import {
   sendRemoteTestPushNotificationAsync,
   type NotificationPreferences,
 } from '../../services/notifications';
+import {
+  createSupportTicket,
+  fetchMySupportTickets,
+  type SupportTicketItem,
+  type TicketCategory,
+  type TicketPriority,
+} from '../../services/support';
+import { BillingPaywallView } from '../../components/BillingPaywallView';
 import type { ProviderAccount, EmailAccount, DomainItem } from '../../types';
 
 const PROVIDER_LOGOS: Record<string, any> = {
@@ -77,6 +86,7 @@ type ModalType =
   | 'settings'
   | 'security'
   | 'billing'
+  | 'raise_ticket'
   | 'help'
   | 'about'
   | 'tour'
@@ -141,6 +151,14 @@ const MODAL_CONFIG: Record<
     iconBg: 'rgba(249, 115, 22, 0.15)',
     heightPercentage: '88%',
   },
+  raise_ticket: {
+    title: 'Raise Support Ticket',
+    subtitle: 'Notify our admin & support team directly',
+    icon: 'ticket-outline',
+    iconColor: '#0ea5e9',
+    iconBg: 'rgba(14, 165, 233, 0.15)',
+    heightPercentage: '90%',
+  },
   help: {
     title: 'Help & Support',
     subtitle: '24/7 technical assistance and ticket submission',
@@ -189,6 +207,22 @@ export default function MoreScreen() {
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [isTourModalOpen, setIsTourModalOpen] = useState(false);
   const [isOpeningBillingPortal, setIsOpeningBillingPortal] = useState(false);
+  const [billingSummary, setBillingSummary] = useState<{
+    planName: string;
+    planStatus: string;
+    priceMonthlyUsd: number;
+    billingEmail: string;
+    stripeConfigured: boolean;
+    usage: { domainsCount: number; serversCount: number; workspacesCount: number };
+    features: string[];
+  } | null>(null);
+  const [isLoadingBilling, setIsLoadingBilling] = useState(false);
+  const [loginMethods, setLoginMethods] = useState<{
+    canUnlinkGoogle: boolean;
+    google: { connected: boolean; email: string | null };
+    password: { enabled: boolean };
+  } | null>(null);
+  const [isLoadingSecurity, setIsLoadingSecurity] = useState(false);
 
   useEffect(() => {
     if (routeParams?.modal && ['providers', 'profile', 'billing', 'settings', 'security', 'help', 'about'].includes(routeParams.modal)) {
@@ -196,12 +230,43 @@ export default function MoreScreen() {
     }
   }, [routeParams?.modal]);
 
+  useEffect(() => {
+    if (activeModal === 'billing') {
+      setIsLoadingBilling(true);
+      apiGet<any>('/billing/summary')
+        .then((res) => {
+          if (res && res.planName) setBillingSummary(res);
+        })
+        .catch(() => {})
+        .finally(() => setIsLoadingBilling(false));
+    } else if (activeModal === 'security') {
+      setIsLoadingSecurity(true);
+      apiGet<any>('/auth/login-methods')
+        .then((res) => {
+          if (res && res.password) setLoginMethods(res);
+        })
+        .catch(() => {})
+        .finally(() => setIsLoadingSecurity(false));
+    }
+  }, [activeModal]);
+
   const handleOpenStripeBillingPortal = async () => {
+    if (billingSummary && !billingSummary.stripeConfigured) {
+      setActiveModal('raise_ticket');
+      setTicketCategory('billing');
+      setSupportSubject('Billing & Invoice Request');
+      showFeedback(
+        'Billing Support',
+        'Online self-serve billing portal is not enabled for this workspace. You can submit a billing request here and our team will assist you.',
+        'info',
+      );
+      return;
+    }
     setIsOpeningBillingPortal(true);
     try {
       const returnUrl = typeof window !== 'undefined' && window.location?.href 
         ? window.location.href 
-        : 'http://localhost:8081/more';
+        : 'https://app.domainexprt.com';
       const res = await apiPost<{ url: string }>('/billing/portal-session', { returnUrl });
       if (res?.url) {
         const can = await Linking.canOpenURL(res.url).catch(() => true);
@@ -214,7 +279,7 @@ export default function MoreScreen() {
         showFeedback('Billing Portal Error', 'No redirect URL returned by billing server.', 'error');
       }
     } catch (err: any) {
-      const msg = err?.message || 'Unable to open Stripe Billing Portal. Please verify backend STRIPE_SECRET_KEY configuration.';
+      const msg = err?.message || 'Unable to open billing portal right now.';
       showFeedback('Billing Portal Unavailable', msg, 'error');
     } finally {
       setIsOpeningBillingPortal(false);
@@ -355,9 +420,14 @@ export default function MoreScreen() {
   const [showNewPass, setShowNewPass] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  // Support State
+  // Support & Raise Ticket State
   const [supportSubject, setSupportSubject] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
+  const [ticketCategory, setTicketCategory] = useState<TicketCategory>('general');
+  const [ticketPriority, setTicketPriority] = useState<TicketPriority>('medium');
+  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
+  const [myTickets, setMyTickets] = useState<SupportTicketItem[]>([]);
+  const [isLoadingTickets, setIsLoadingTickets] = useState(false);
 
   // Import / Export State
   const [importInputText, setImportInputText] = useState('');
@@ -1236,7 +1306,8 @@ export default function MoreScreen() {
   };
 
   const handleSavePassword = async () => {
-    if (!currentPass.trim()) {
+    const needsCurrentPass = loginMethods?.password?.enabled !== false;
+    if (needsCurrentPass && !currentPass.trim()) {
       showFeedback('Missing Field', 'Please enter your current password.', 'error');
       return;
     }
@@ -1248,20 +1319,25 @@ export default function MoreScreen() {
       showFeedback('Invalid Password', 'New password must be at least 8 characters long.', 'error');
       return;
     }
-    if (currentPass === newPass) {
+    if (needsCurrentPass && currentPass === newPass) {
       showFeedback('Invalid Password', 'New password cannot be the same as your current password.', 'error');
       return;
     }
 
     setIsChangingPassword(true);
     try {
-      await changePassword(currentPass, newPass);
+      if (needsCurrentPass) {
+        await changePassword(currentPass, newPass);
+      } else {
+        await apiPost('/auth/password/add', { password: newPass });
+        setLoginMethods((prev) => (prev ? { ...prev, password: { enabled: true } } : prev));
+      }
       setCurrentPass('');
       setNewPass('');
       setActiveModal(null);
       showFeedback(
         'Password Updated Successfully',
-        'Your password has been changed. Please use your new password next time you sign in.',
+        'Your password has been saved. Please use your new password next time you sign in.',
         'success'
       );
     } catch (err: any) {
@@ -1271,15 +1347,63 @@ export default function MoreScreen() {
     }
   };
 
-  const handleSendSupport = () => {
-    if (!supportSubject || !supportMessage) {
-      showFeedback('Missing Information', 'Please provide a subject and message.', 'error');
+  const loadMyTickets = useCallback(async () => {
+    setIsLoadingTickets(true);
+    try {
+      const items = await fetchMySupportTickets();
+      setMyTickets(items);
+    } catch {
+      // Non-fatal: keep existing list if offline
+    } finally {
+      setIsLoadingTickets(false);
+    }
+  }, []);
+
+  const handleSendSupport = async () => {
+    const cleanSubject = supportSubject.trim();
+    const cleanMessage = supportMessage.trim();
+    if (!cleanSubject || !cleanMessage) {
+      showFeedback('Missing Information', 'Please provide both a subject and a detailed message.', 'error');
       return;
     }
-    setSupportSubject('');
-    setSupportMessage('');
-    setActiveModal(null);
-    showFeedback('Ticket Submitted', 'Our support team has received your ticket and will reply within 2 hours.', 'success');
+    if (cleanSubject.length < 3) {
+      showFeedback('Subject Too Short', 'Subject must be at least 3 characters.', 'error');
+      return;
+    }
+    if (cleanMessage.length < 5) {
+      showFeedback('Message Too Short', 'Please describe your issue in at least 5 characters.', 'error');
+      return;
+    }
+
+    setIsSubmittingTicket(true);
+    try {
+      const created = await createSupportTicket({
+        subject: cleanSubject,
+        category: ticketCategory,
+        priority: ticketPriority,
+        message: cleanMessage,
+        source: 'mobile',
+      });
+      setSupportSubject('');
+      setSupportMessage('');
+      setTicketCategory('general');
+      setTicketPriority('medium');
+      setMyTickets((prev) => [created, ...prev]);
+      setActiveModal(null);
+      showFeedback(
+        `Ticket ${created.ticketNumber} Raised`,
+        'Your ticket has been sent to the Admin Panel and our support team (support@worknai.in).',
+        'success',
+      );
+    } catch (err: any) {
+      showFeedback(
+        'Submission Failed',
+        err?.message || 'Could not submit your ticket right now. Please try again.',
+        'error',
+      );
+    } finally {
+      setIsSubmittingTicket(false);
+    }
   };
 
   const menuItems = useMemo(() => {
@@ -1334,8 +1458,8 @@ export default function MoreScreen() {
         icon: '💳',
         iconBg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5',
         iconColor: '#f97316',
-        label: 'Billing',
-        subtitle: 'Manage your subscription and payments',
+        label: 'Subscription & Billing',
+        subtitle: 'Choose your plan & manage subscription',
         visible: true,
       },
       {
@@ -1345,6 +1469,15 @@ export default function MoreScreen() {
         iconColor: '#0284c7',
         label: 'App Feature Tour',
         subtitle: 'Interactive guide on how DomainExpert works',
+        visible: true,
+      },
+      {
+        id: 'raise_ticket' as ModalType,
+        icon: '🎫',
+        iconBg: isDark ? 'rgba(14, 165, 233, 0.15)' : '#e0f2fe',
+        iconColor: '#0ea5e9',
+        label: 'Raise Ticket',
+        subtitle: 'Submit an issue or request to support@worknai.in',
         visible: true,
       },
       {
@@ -1481,6 +1614,9 @@ export default function MoreScreen() {
     } else if (id === 'tour') {
       setIsTourModalOpen(true);
     } else {
+      if (id === 'raise_ticket' || id === 'help') {
+        void loadMyTickets();
+      }
       setActiveModal(id);
     }
   };
@@ -1651,8 +1787,15 @@ export default function MoreScreen() {
             style={[
               styles.modalSheet,
               {
-                backgroundColor: colors.surface,
-                height: keyboardHeight > 0 ? availableSheetHeight : (activeModal && MODAL_CONFIG[activeModal] ? MODAL_CONFIG[activeModal].heightPercentage : '88%'),
+                backgroundColor: activeModal === 'billing' ? '#13141B' : colors.surface,
+                height:
+                  keyboardHeight > 0
+                    ? availableSheetHeight
+                    : activeModal === 'billing'
+                      ? '92%'
+                      : activeModal && MODAL_CONFIG[activeModal]
+                        ? MODAL_CONFIG[activeModal].heightPercentage
+                        : '88%',
                 maxHeight: availableSheetHeight,
                 paddingBottom: keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 24),
               },
@@ -1660,9 +1803,16 @@ export default function MoreScreen() {
           >
               {/* Sheet Drag Indicator */}
               <View style={styles.dragHandleWrapper}>
-                <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#cbd5e1' }]} />
+                <View style={[styles.dragHandle, { backgroundColor: activeModal === 'billing' ? '#2A2D3D' : isDark ? '#334155' : '#cbd5e1' }]} />
               </View>
 
+              {activeModal === 'billing' ? (
+                <BillingPaywallView
+                  onClose={() => setActiveModal(null)}
+                  onNotify={(title, message, type) => showFeedback(title, message, type)}
+                />
+              ) : (
+                <>
               {/* Sheet Header */}
               {activeModal === 'import_export' ? (
                 <View style={styles.importExportHeaderRow}>
@@ -3202,299 +3352,72 @@ export default function MoreScreen() {
                             trackColor={{ false: '#cbd5e1', true: colors.primary }}
                           />
                         </View>
-
-                        {/* Instant Push Notification Tester */}
-                        <View style={{ marginTop: Spacing.md, padding: Spacing.sm, backgroundColor: colors.surfaceHighlight, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
-                              🧪 Test Push Notifications
-                            </Text>
-                            {isSimulatingNotif && <ActivityIndicator size="small" color={colors.primary} />}
-                          </View>
-                          <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: Spacing.sm }}>
-                            Simulate asset expiry reminders or send a live remote push notification to this device.
-                          </Text>
-
-                          {simulationStatus && (
-                            <View style={{ padding: 8, backgroundColor: 'rgba(37, 99, 235, 0.1)', borderRadius: 8, marginBottom: Spacing.sm }}>
-                              <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '600' }}>
-                                {simulationStatus}
-                              </Text>
-                            </View>
-                          )}
-
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.xs }}>
-                            <TouchableOpacity
-                              onPress={handleSendRemotePushTest}
-                              disabled={isSimulatingNotif}
-                              style={{
-                                paddingHorizontal: 12,
-                                paddingVertical: 8,
-                                borderRadius: 8,
-                                backgroundColor: colors.primary,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flex: 1,
-                                minWidth: 140,
-                              }}
-                            >
-                              <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
-                                🚀 Send Live Test Push
-                              </Text>
-                            </TouchableOpacity>
-                          </View>
-
-                          <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4, marginBottom: 6 }}>
-                            Or test expiry threshold reminder:
-                          </Text>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                            {[
-                              { label: '15d Alert', days: 15 },
-                              { label: '7d Alert', days: 7 },
-                              { label: '3d Alert', days: 3 },
-                              { label: '1d Alert', days: 1 },
-                              { label: 'Today', days: 0 },
-                            ].map((btn) => (
-                              <TouchableOpacity
-                                key={btn.days}
-                                onPress={() => handleTestAlert(btn.days)}
-                                disabled={isSimulatingNotif}
-                                style={{
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 6,
-                                  borderRadius: 6,
-                                  backgroundColor: colors.surfaceElevated,
-                                  borderWidth: 1,
-                                  borderColor: colors.border,
-                                }}
-                              >
-                                <Text style={{ color: colors.text, fontSize: 11, fontWeight: '600' }}>
-                                  {btn.label}
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        </View>
                       </View>
                     )}
-
-                    <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.lg }]}>
-                      Display Currency
-                    </Text>
-                    <View style={styles.currencyRow}>
-                      {['$ (USD)', '€ (EUR)', '£ (GBP)', '₹ (INR)'].map((curr) => {
-                        const isSelected = currency === curr || (curr.includes('USD') && currency === '$ (USD)');
-                        return (
-                          <TouchableOpacity
-                            key={curr}
-                            style={[
-                              styles.currencyPill,
-                              {
-                                backgroundColor: isSelected ? colors.primary : colors.surfaceElevated,
-                                borderColor: isSelected ? colors.primary : colors.border,
-                              },
-                            ]}
-                            onPress={() => setCurrency(curr)}
-                            activeOpacity={0.7}
-                          >
-                            <Text
-                              style={{
-                                color: isSelected ? '#ffffff' : colors.text,
-                                fontWeight: '700',
-                                fontSize: 13,
-                              }}
-                            >
-                              {curr}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                    {/* BACKEND & API SERVER CONFIGURATION */}
-                    <View style={{ marginTop: Spacing.lg, padding: Spacing.md, backgroundColor: colors.surfaceHighlight, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
-                          🌐 Backend & API Environment
-                        </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <View
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: 4,
-                              backgroundColor:
-                                apiConnectionStatus === 'online'
-                                  ? '#10b981'
-                                  : apiConnectionStatus === 'testing'
-                                  ? '#f59e0b'
-                                  : apiConnectionStatus === 'offline'
-                                  ? '#ef4444'
-                                  : '#94a3b8',
-                            }}
-                          />
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: '600',
-                              color:
-                                apiConnectionStatus === 'online'
-                                  ? '#10b981'
-                                  : apiConnectionStatus === 'offline'
-                                  ? '#ef4444'
-                                  : colors.textMuted,
-                            }}
-                          >
-                            {apiConnectionStatus === 'online'
-                              ? `Online (${apiPingLatency ?? 0}ms)`
-                              : apiConnectionStatus === 'testing'
-                              ? 'Testing...'
-                              : apiConnectionStatus === 'offline'
-                              ? 'Offline'
-                              : 'Not checked'}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: Spacing.sm }}>
-                        Active target: {currentApiUrl}
-                      </Text>
-
-                      {/* Quick Switch Presets */}
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.sm }}>
-                        {[
-                          {
-                            label: '🌐 Live Cloud',
-                            url: 'https://app.domainexprt.com/api/v1',
-                          },
-                          {
-                            label: '💻 Localhost (4000)',
-                            url: 'http://localhost:4000/api/v1',
-                          },
-                          {
-                            label: '📱 LAN / WiFi (192.168.1.35)',
-                            url: 'http://192.168.1.35:4000/api/v1',
-                          },
-                          {
-                            label: '🤖 Android Emulator',
-                            url: 'http://10.0.2.2:4000/api/v1',
-                          },
-                        ].map((preset) => {
-                          const isActive = currentApiUrl === preset.url;
-                          return (
-                            <TouchableOpacity
-                              key={preset.url}
-                              onPress={() => handleSaveApiUrl(preset.url)}
-                              activeOpacity={0.7}
-                              style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: 8,
-                                backgroundColor: isActive ? colors.primary : colors.surfaceElevated,
-                                borderWidth: 1,
-                                borderColor: isActive ? colors.primary : colors.border,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: isActive ? '700' : '500',
-                                  color: isActive ? '#ffffff' : colors.text,
-                                }}
-                              >
-                                {isActive ? `✓ ${preset.label}` : preset.label}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-
-                      {/* Custom API URL Input */}
-                      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                        <TextInput
-                          value={apiDraftUrl}
-                          onChangeText={setApiDraftUrl}
-                          placeholder="https://app.domainexprt.com/api/v1"
-                          placeholderTextColor={colors.textMuted}
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          style={{
-                            flex: 1,
-                            height: 38,
-                            paddingHorizontal: 10,
-                            borderRadius: 8,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            backgroundColor: colors.surface,
-                            color: colors.text,
-                            fontSize: 12,
-                          }}
-                        />
-                        <TouchableOpacity
-                          onPress={() => testApiConnection()}
-                          activeOpacity={0.7}
-                          style={{
-                            paddingHorizontal: 12,
-                            height: 38,
-                            borderRadius: 8,
-                            backgroundColor: colors.surfaceElevated,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>
-                            Test
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => handleSaveApiUrl()}
-                          activeOpacity={0.7}
-                          style={{
-                            paddingHorizontal: 12,
-                            height: 38,
-                            borderRadius: 8,
-                            backgroundColor: colors.primary,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>
-                            Apply
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
                   </View>
                 )}
 
                 {/* 5. SECURITY */}
                 {activeModal === 'security' && (
                   <View style={styles.formGroup}>
-                    <Text style={[styles.label, { color: colors.textSecondary }]}>Change Password</Text>
-                    
-                    {/* Current Password Field */}
-                    <View style={[styles.passwordFieldRow, { borderColor: colors.border, backgroundColor: colors.surfaceHighlight }]}>
-                      <TextInput
-                        ref={currentPassInputRef}
-                        style={[styles.passwordFieldInput, { color: colors.text }]}
-                        placeholder="Current Password"
-                        secureTextEntry={!showCurrentPass}
-                        value={currentPass}
-                        onChangeText={setCurrentPass}
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                      />
-                      <TouchableOpacity
-                        style={styles.eyeBtn}
-                        onPress={() => setShowCurrentPass((prev) => !prev)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.eyeBtnText}>{showCurrentPass ? '👁️' : '👁️‍🗨️'}</Text>
-                      </TouchableOpacity>
+                    {/* Connected Sign-In Methods */}
+                    <View
+                      style={{
+                        padding: Spacing.md,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surfaceHighlight,
+                        marginBottom: Spacing.md,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>Sign-In Methods</Text>
+                        {isLoadingSecurity ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}>Email & Password</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethods?.password?.enabled !== false ? '#10b981' : '#f59e0b' }}>
+                          {loginMethods?.password?.enabled === false ? 'Not Set' : 'Active'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, color: colors.textSecondary }}>Google Sign-In</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: loginMethods?.google?.connected ? '#10b981' : colors.textMuted }}>
+                          {loginMethods?.google?.connected ? (loginMethods.google.email || 'Connected') : 'Not Connected'}
+                        </Text>
+                      </View>
                     </View>
+
+                    <Text style={[styles.label, { color: colors.textSecondary }]}>
+                      {loginMethods?.password?.enabled === false ? 'Set Account Password' : 'Change Password'}
+                    </Text>
+
+                    {/* Current Password Field (only when account already has a password) */}
+                    {loginMethods?.password?.enabled !== false ? (
+                      <View style={[styles.passwordFieldRow, { borderColor: colors.border, backgroundColor: colors.surfaceHighlight }]}>
+                        <TextInput
+                          ref={currentPassInputRef}
+                          style={[styles.passwordFieldInput, { color: colors.text }]}
+                          placeholder="Current Password"
+                          secureTextEntry={!showCurrentPass}
+                          value={currentPass}
+                          onChangeText={setCurrentPass}
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                        />
+                        <TouchableOpacity
+                          style={styles.eyeBtn}
+                          onPress={() => setShowCurrentPass((prev) => !prev)}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.eyeBtnText}>{showCurrentPass ? '👁️' : '👁️‍🗨️'}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
 
                     {/* New Password Field */}
                     <View style={[styles.passwordFieldRow, { borderColor: colors.border, backgroundColor: colors.surfaceHighlight, marginTop: Spacing.sm }]}>
@@ -3531,64 +3454,98 @@ export default function MoreScreen() {
                       {isChangingPassword ? (
                         <ActivityIndicator color="#ffffff" />
                       ) : (
-                        <Text style={styles.primaryActionBtnText}>Update Password</Text>
+                        <Text style={styles.primaryActionBtnText}>
+                          {loginMethods?.password?.enabled === false ? 'Set Password' : 'Update Password'}
+                        </Text>
                       )}
                     </TouchableOpacity>
                   </View>
                 )}
 
-                {/* 6. BILLING */}
-                {activeModal === 'billing' && (
-                  <View>
-                    <View style={[styles.planCard, { borderColor: '#38bdf8', backgroundColor: '#f0f9ff' }]}>
-                      <View style={styles.planHeader}>
-                        <Text style={[styles.planTitle, { color: '#0369a1' }]}>Enterprise Pro Plan</Text>
-                        <View style={styles.activeTag}>
-                          <Text style={styles.activeTagText}>ACTIVE</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.planPrice}>
-                        {currencySymbol === '₹'
-                          ? '₹2,499 / month'
-                          : currencySymbol === '€'
-                          ? '€27 / month'
-                          : currencySymbol === '£'
-                          ? '£24 / month'
-                          : '$29 / month'}
-                      </Text>
-                      <Text style={[styles.planFeatures, { color: colors.textSecondary }]}>
-                        • Unlimited Monitored Domains{'\n'}• 30-Second Uptime Healthchecks{'\n'}• Automated DNS Failover{'\n'}• Multi-user Team Seats
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={[styles.primaryActionBtn, { backgroundColor: colors.primary, marginTop: Spacing.md, opacity: isOpeningBillingPortal ? 0.7 : 1 }]}
-                      onPress={handleOpenStripeBillingPortal}
-                      disabled={isOpeningBillingPortal}
-                    >
-                      {isOpeningBillingPortal ? (
-                        <ActivityIndicator size="small" color="#ffffff" />
-                      ) : (
-                        <Text style={styles.primaryActionBtnText}>Manage Payment & Invoices</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                )}
-
-                {/* 7. HELP & SUPPORT */}
-                {activeModal === 'help' && (
+                {/* 7. RAISE TICKET & HELP / SUPPORT */}
+                {(activeModal === 'raise_ticket' || activeModal === 'help') && (
                   <View style={styles.formGroup}>
                     <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                      Have a question or running into an issue? Our engineering team is available 24/7.
+                      Raise a support ticket. Our Admin Panel and support team (support@worknai.in) will be notified immediately.
                     </Text>
 
-                    <Text style={[styles.label, { color: colors.textSecondary }]}>Subject</Text>
+                    <Text style={[styles.label, { color: colors.textSecondary }]}>Category</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        {(
+                          [
+                            { id: 'general', label: 'General' },
+                            { id: 'domain_dns', label: 'Domain / DNS' },
+                            { id: 'server_hosting', label: 'Server / Hosting' },
+                            { id: 'billing', label: 'Billing' },
+                            { id: 'bug_report', label: 'Bug Report' },
+                            { id: 'feature_request', label: 'Feature Request' },
+                          ] as Array<{ id: TicketCategory; label: string }>
+                        ).map((cat) => {
+                          const selected = ticketCategory === cat.id;
+                          return (
+                            <TouchableOpacity
+                              key={cat.id}
+                              onPress={() => setTicketCategory(cat.id)}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                backgroundColor: selected ? colors.primary : (isDark ? '#1e293b' : '#f1f5f9'),
+                                borderColor: selected ? colors.primary : colors.border,
+                              }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '600', color: selected ? '#ffffff' : colors.text }}>
+                                {cat.label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+
+                    <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.xs }]}>Priority</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: Spacing.sm }}>
+                      {(
+                        [
+                          { id: 'low', label: 'Low', color: '#64748b' },
+                          { id: 'medium', label: 'Medium', color: '#0284c7' },
+                          { id: 'high', label: 'High', color: '#f59e0b' },
+                          { id: 'urgent', label: 'Urgent', color: '#ef4444' },
+                        ] as Array<{ id: TicketPriority; label: string; color: string }>
+                      ).map((prio) => {
+                        const selected = ticketPriority === prio.id;
+                        return (
+                          <TouchableOpacity
+                            key={prio.id}
+                            onPress={() => setTicketPriority(prio.id)}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 8,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              alignItems: 'center',
+                              backgroundColor: selected ? prio.color : (isDark ? '#1e293b' : '#f1f5f9'),
+                              borderColor: selected ? prio.color : colors.border,
+                            }}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: selected ? '#ffffff' : colors.text }}>
+                              {prio.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.xs }]}>Subject</Text>
                     <TextInput
                       style={[styles.input, { color: colors.text, borderColor: colors.border }]}
                       placeholder="Brief issue title"
                       value={supportSubject}
                       onChangeText={setSupportSubject}
                       placeholderTextColor={colors.textMuted}
+                      disableFullscreenUI={true}
                     />
 
                     <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.md }]}>
@@ -3597,7 +3554,7 @@ export default function MoreScreen() {
                     <TextInput
                       style={[
                         styles.input,
-                        { color: colors.text, borderColor: colors.border, height: 90, textAlignVertical: 'top' },
+                        { color: colors.text, borderColor: colors.border, height: 100, textAlignVertical: 'top', paddingTop: 10 },
                       ]}
                       placeholder="Describe what you need help with..."
                       multiline
@@ -3605,14 +3562,77 @@ export default function MoreScreen() {
                       value={supportMessage}
                       onChangeText={setSupportMessage}
                       placeholderTextColor={colors.textMuted}
+                      disableFullscreenUI={true}
                     />
 
                     <TouchableOpacity
-                      style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                      style={[
+                        styles.primaryActionBtn,
+                        { backgroundColor: colors.primary, opacity: isSubmittingTicket ? 0.7 : 1 },
+                      ]}
                       onPress={handleSendSupport}
+                      disabled={isSubmittingTicket}
                     >
-                      <Text style={styles.primaryActionBtnText}>Submit Support Ticket</Text>
+                      {isSubmittingTicket ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.primaryActionBtnText}>Submit Support Ticket</Text>
+                      )}
                     </TouchableOpacity>
+
+                    {/* Recent Tickets History */}
+                    <View style={[styles.divider, { backgroundColor: colors.borderSubtle, marginVertical: Spacing.lg }]} />
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <Text style={[styles.label, { color: colors.text, marginBottom: 0 }]}>My Recent Tickets</Text>
+                      {isLoadingTickets ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+                    </View>
+                    {myTickets.length === 0 ? (
+                      <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                        No tickets raised yet.
+                      </Text>
+                    ) : (
+                      <View style={{ gap: 10 }}>
+                        {myTickets.slice(0, 10).map((t) => (
+                          <View
+                            key={t.id}
+                            style={{
+                              padding: 12,
+                              borderRadius: 12,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              backgroundColor: isDark ? 'rgba(30, 41, 59, 0.5)' : '#f8fafc',
+                              gap: 4,
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
+                                {t.ticketNumber} • {t.priority.toUpperCase()}
+                              </Text>
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: '700',
+                                  textTransform: 'uppercase',
+                                  color: t.status === 'resolved' || t.status === 'closed' ? '#10b981' : '#f59e0b',
+                                }}
+                              >
+                                {t.status.replace('_', ' ')}
+                              </Text>
+                            </View>
+                            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{t.subject}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary }} numberOfLines={2}>
+                              {t.message}
+                            </Text>
+                            {t.adminReply ? (
+                              <View style={{ marginTop: 6, padding: 8, borderRadius: 8, backgroundColor: isDark ? 'rgba(14, 165, 233, 0.12)' : '#e0f2fe' }}>
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>Admin Reply:</Text>
+                                <Text style={{ fontSize: 12, color: colors.text }}>{t.adminReply}</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 )}
 
@@ -3691,6 +3711,8 @@ export default function MoreScreen() {
                   </View>
                 )}
               </ScrollView>
+                </>
+              )}
             </View>
           </View>
       </Modal>

@@ -495,43 +495,27 @@ export async function changeUserPassword(currentPassword: string, newPassword: s
     throw new Error('New password cannot be the same as your current password.');
   }
 
-  const accounts = await getStoredAccounts();
-  const searchEmails = [currentUser.email?.toLowerCase()].filter(Boolean);
-
-  const matched = accounts.find(
-    (a) =>
-      (currentUser.id && a.id === currentUser.id) ||
-      (a.email && searchEmails.includes(a.email.toLowerCase()))
-  );
-
-  if (!matched) {
-    // If account was created directly, register credentials
-    const now = new Date().toISOString();
-    accounts.push({
-      id: currentUser.id || `usr_${Date.now()}`,
-      email: currentUser.email || 'user@local',
-      passwordHash: newPassword,
-      displayName: currentUser.displayName || '',
-      organization: currentUser.organization || 'Pulse Cloud Infrastructure',
-      createdAt: currentUser.createdAt || now,
-      updatedAt: now,
-    });
-    await saveStoredAccounts(accounts);
-  } else {
-    if (matched.passwordHash !== currentPassword) {
-      throw new Error('Current password is incorrect. Please enter your existing password.');
-    }
-
-    matched.passwordHash = newPassword;
-    matched.updatedAt = new Date().toISOString();
-    await saveStoredAccounts(accounts);
-  }
-
-  // Background sync to backend API if endpoint is active
-  apiPost('/auth/change-password', {
+  // Update password on the backend API first (source of truth for login)
+  await apiPost<{ success: boolean; message?: string }>('/auth/change-password', {
     currentPassword,
     newPassword,
-  }).catch(() => {});
+  });
+
+  // Keep local fallback registry in sync if present
+  try {
+    const accounts = await getStoredAccounts();
+    const searchEmails = [currentUser.email?.toLowerCase()].filter(Boolean);
+    const matched = accounts.find(
+      (a) =>
+        (currentUser.id && a.id === currentUser.id) ||
+        (a.email && searchEmails.includes(a.email.toLowerCase()))
+    );
+    if (matched) {
+      matched.passwordHash = newPassword;
+      matched.updatedAt = new Date().toISOString();
+      await saveStoredAccounts(accounts);
+    }
+  } catch {}
 }
 
 export async function fetchCurrentUser(): Promise<{ user: User }> {

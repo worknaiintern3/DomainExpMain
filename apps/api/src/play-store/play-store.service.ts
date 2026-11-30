@@ -410,14 +410,29 @@ export class PlayStoreService {
 
     await Promise.all([directProbePromise, searchProbePromise]);
 
-    // Rank developers: exact matches first, verified first, startsWith next, then by app frequency
+    // Filter out irrelevant developers that do not match the searched developer name
     const cleanLower = query.toLowerCase();
-    const sorted = Array.from(devMap.values()).sort((a, b) => {
+    const queryTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
+    const filtered = Array.from(devMap.values()).filter((dev) => {
+      if (dev.verified) return true;
+      const devLower = dev.name.toLowerCase();
+      const devKey = cleanDevKey(dev.name);
+      if (matchesDeveloper(dev.name, query)) return true;
+      if (devLower.includes(cleanLower)) return true;
+      if (cleanLowerQuery.length >= 2 && devKey.includes(cleanLowerQuery)) return true;
+      if (queryTokens.length > 0 && queryTokens.every((tok) => devLower.includes(tok))) return true;
+      return false;
+    });
+
+    // Rank developers: exact matches first, verified first, startsWith next, matchesDeveloper next, then by app frequency
+    const sorted = filtered.sort((a, b) => {
       const aLower = a.name.toLowerCase();
       const bLower = b.name.toLowerCase();
+      const aKey = cleanDevKey(a.name);
+      const bKey = cleanDevKey(b.name);
 
-      const aExact = aLower === cleanLower ? 1 : 0;
-      const bExact = bLower === cleanLower ? 1 : 0;
+      const aExact = aLower === cleanLower || aKey === cleanLowerQuery ? 1 : 0;
+      const bExact = bLower === cleanLower || bKey === cleanLowerQuery ? 1 : 0;
       if (aExact !== bExact) return bExact - aExact;
 
       const aVer = a.verified ? 1 : 0;
@@ -427,6 +442,10 @@ export class PlayStoreService {
       const aStarts = aLower.startsWith(cleanLower) ? 1 : 0;
       const bStarts = bLower.startsWith(cleanLower) ? 1 : 0;
       if (aStarts !== bStarts) return bStarts - aStarts;
+
+      const aMatch = matchesDeveloper(a.name, query) ? 1 : 0;
+      const bMatch = matchesDeveloper(b.name, query) ? 1 : 0;
+      if (aMatch !== bMatch) return bMatch - aMatch;
 
       return b.appCount - a.appCount;
     });

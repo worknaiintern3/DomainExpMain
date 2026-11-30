@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { AdminNotificationDto } from '@domainpulse/contracts';
 import { adminClient, ADMIN_SESSION_CHANGED_EVENT } from '../api/admin.client';
 import { useTheme } from '../context/ThemeContext';
 import {
   IconActivity,
   IconApple,
+  IconBell,
+  IconCreditCard,
   IconFlag,
   IconGitBranch,
   IconGlobe,
@@ -21,6 +24,7 @@ import {
   IconShield,
   IconSmartphone,
   IconSun,
+  IconTicket,
   IconUsers,
 } from './Icons';
 
@@ -40,6 +44,38 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<AdminNotificationDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+
+  const loadNotifications = React.useCallback(async () => {
+    if (!adminClient.hasToken()) return;
+    try {
+      const res = await adminClient.getAdminNotifications(20);
+      setNotifications(res.items);
+      setUnreadCount(res.unreadCount);
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!hasToken) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    const initialTimer = setTimeout(() => {
+      void loadNotifications();
+    }, 1500);
+    const pollTimer = setInterval(() => {
+      void loadNotifications();
+    }, 30_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(pollTimer);
+    };
+  }, [hasToken, loadNotifications]);
 
   React.useEffect(() => {
     const updateSession = () => setHasToken(adminClient.hasToken());
@@ -335,6 +371,39 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
             </div>
 
             <Link
+              to="/billing"
+              onClick={(e) => handleNavClick(e, '/billing')}
+              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                location.pathname === '/billing'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <IconCreditCard size={16} />
+              <span>Subscription & Billing</span>
+            </Link>
+
+            <Link
+              to="/tickets"
+              onClick={(e) => handleNavClick(e, '/tickets')}
+              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                location.pathname === '/tickets'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <IconTicket size={16} />
+                <span>Support Tickets</span>
+              </div>
+              {unreadCount > 0 ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white">
+                  {unreadCount}
+                </span>
+              ) : null}
+            </Link>
+
+            <Link
               to="/audit-logs"
               onClick={(e) => handleNavClick(e, '/audit-logs')}
               className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
@@ -394,6 +463,88 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
 
           {/* Right Action Icons */}
           <div className="flex items-center gap-3">
+            {/* Admin Notification Bell */}
+            {hasToken ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotifDropdown((prev) => !prev);
+                    void loadNotifications();
+                  }}
+                  className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
+                  title="Support & System Notifications"
+                >
+                  <IconBell size={18} />
+                  {unreadCount > 0 ? (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  ) : null}
+                </button>
+
+                {showNotifDropdown ? (
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        Notifications ({unreadCount} unread)
+                      </span>
+                      {unreadCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminClient.markAllAdminNotificationsRead();
+                            void loadNotifications();
+                          }}
+                          className="text-[11px] font-semibold text-blue-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                      {notifications.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-slate-500">
+                          No notifications yet.
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={async () => {
+                              if (!n.isRead) {
+                                await adminClient.markAdminNotificationRead(n.id);
+                              }
+                              setShowNotifDropdown(false);
+                              void loadNotifications();
+                              navigate('/tickets');
+                            }}
+                            className={`w-full text-left p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
+                              !n.isRead ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                {n.title}
+                              </span>
+                              {!n.isRead ? <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" /> : null}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+                              {n.message}
+                            </p>
+                            <div className="text-[10px] text-slate-400 mt-1">
+                              {new Date(n.createdAt).toLocaleString()}
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Theme Toggle Button */}
             <button
               onClick={toggleTheme}

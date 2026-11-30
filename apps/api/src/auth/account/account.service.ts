@@ -1,7 +1,12 @@
-import { hashPassword } from '../crypto';
+import { hashPassword, verifyPassword } from '../crypto';
 import { GOOGLE_PROVIDER } from '../oauth';
 import type { OAuthIdentityStore } from '../oauth';
-import { LastLoginMethodError, PasswordAlreadySetError } from './account.errors';
+import {
+  InvalidCurrentPasswordError,
+  LastLoginMethodError,
+  PasswordAlreadySetError,
+  PasswordNotSetError,
+} from './account.errors';
 import type { LoginMethodsStatus } from './account.types';
 import type { PasswordCredentialStore } from './password-credential.types';
 
@@ -46,6 +51,32 @@ export class AccountService {
 
     const passwordHash = await this.passwordHasher(password);
     await this.passwordCredentialStore.create(userId, passwordHash);
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (
+      !this.passwordCredentialStore.findPasswordHash ||
+      !this.passwordCredentialStore.updatePasswordHash
+    ) {
+      throw new Error('Password updates are not supported by this credential store');
+    }
+
+    const existingHash = await this.passwordCredentialStore.findPasswordHash(userId);
+    if (!existingHash) {
+      throw new PasswordNotSetError();
+    }
+
+    const isMatch = await verifyPassword(currentPassword, existingHash);
+    if (!isMatch) {
+      throw new InvalidCurrentPasswordError();
+    }
+
+    const newHash = await this.passwordHasher(newPassword);
+    await this.passwordCredentialStore.updatePasswordHash(userId, newHash);
   }
 
   /**

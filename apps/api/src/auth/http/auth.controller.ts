@@ -14,7 +14,13 @@ import {
 } from '@nestjs/common';
 import type { z } from 'zod';
 
-import { AccountService, LastLoginMethodError, PasswordAlreadySetError } from '../account';
+import {
+  AccountService,
+  InvalidCurrentPasswordError,
+  LastLoginMethodError,
+  PasswordAlreadySetError,
+  PasswordNotSetError,
+} from '../account';
 import {
   AuthenticatedIdentityNotFoundError,
   IdentityService,
@@ -40,6 +46,7 @@ import { AccessTokenGuard } from './access-token.guard';
 import type { AuthenticatedRequest } from './auth-request';
 import {
   AddPasswordRequestSchema,
+  ChangePasswordRequestSchema,
   GoogleLinkStartRequestSchema,
   GoogleOAuthCallbackRequestSchema,
   GoogleOAuthStartRequestSchema,
@@ -232,6 +239,43 @@ export class AuthController {
     }
 
     return await this.accountService.getLoginMethods(userId);
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  @UseGuards(AccessTokenGuard)
+  async changePassword(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const input = parseRequest(
+      ChangePasswordRequestSchema,
+      body,
+      'Invalid password change request. New password must be at least 8 characters.',
+    );
+    if (input.currentPassword === input.newPassword) {
+      throw new BadRequestException(
+        'New password cannot be the same as your current password.',
+      );
+    }
+
+    const userId = getPrincipal(request).userId;
+    try {
+      await this.accountService.changePassword(
+        userId,
+        input.currentPassword,
+        input.newPassword,
+      );
+      return { success: true, message: 'Password updated successfully.' };
+    } catch (error) {
+      if (error instanceof InvalidCurrentPasswordError) {
+        throw new UnauthorizedException('Current password is incorrect.');
+      }
+      if (error instanceof PasswordNotSetError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 
   @Post('google/link/start')

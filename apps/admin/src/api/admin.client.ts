@@ -1,4 +1,14 @@
 import type {
+  AdminNotificationDto,
+  BillingPaywallConfigDto,
+  BillingPlanDto,
+  BillingSubscriptionDto,
+  CreateBillingPlanRequest,
+  SupportTicketDto,
+  SupportTicketStatus,
+  UpdateBillingPaywallConfigRequest,
+  UpdateBillingPlanRequest,
+  UpdateSupportTicketRequest,
   CreateMobileAnnouncementRequest,
   MobileAnnouncement,
   MobileAppConfig,
@@ -329,6 +339,75 @@ export class AdminClient {
 
   async getAuditLogs(): Promise<MobileAuditLogResponse[]> {
     return request<MobileAuditLogResponse[]>(`${API_PREFIX}/mobile/audit-logs`);
+  }
+  async getSupportTickets(status?: SupportTicketStatus | 'all'): Promise<{ items: SupportTicketDto[]; counts: { total: number; open: number; inProgress: number; resolved: number; closed: number }; }> {
+    const query = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+    return request(`${API_PREFIX}/support/tickets${query}`);
+  }
+  async updateSupportTicket(id: string, input: UpdateSupportTicketRequest): Promise<SupportTicketDto> {
+    return request<SupportTicketDto>(`${API_PREFIX}/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) });
+  }
+  async getAdminNotifications(limit = 30): Promise<{ items: AdminNotificationDto[]; unreadCount: number; }> {
+    return request(`${API_PREFIX}/support/notifications?limit=${limit}`);
+  }
+  async markAdminNotificationRead(id: string): Promise<{ success: boolean }> {
+    return request(`${API_PREFIX}/support/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' });
+  }
+  async markAllAdminNotificationsRead(): Promise<{ success: boolean }> {
+    return request(`${API_PREFIX}/support/notifications/read-all`, { method: 'POST' });
+  }
+
+  // Subscription & Billing Plans
+  async getBillingOverview(): Promise<{
+    config: BillingPaywallConfigDto;
+    plans: BillingPlanDto[];
+    stats: {
+      totalPlans: number;
+      activePlans: number;
+      activeSubscribers: number;
+      lifetimeHolders: number;
+    };
+  }> {
+    return request(`${API_PREFIX}/billing/plans`);
+  }
+
+  async updateBillingConfig(
+    data: UpdateBillingPaywallConfigRequest,
+  ): Promise<BillingPaywallConfigDto> {
+    return request(`${API_PREFIX}/billing/config`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async createBillingPlan(data: CreateBillingPlanRequest): Promise<BillingPlanDto> {
+    return request(`${API_PREFIX}/billing/plans`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateBillingPlan(
+    id: string,
+    data: UpdateBillingPlanRequest,
+  ): Promise<BillingPlanDto> {
+    return request(`${API_PREFIX}/billing/plans/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteBillingPlan(id: string): Promise<{ deleted: boolean; id: string }> {
+    return request(`${API_PREFIX}/billing/plans/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getBillingSubscriptions(limit = 50): Promise<{
+    items: BillingSubscriptionDto[];
+    total: number;
+  }> {
+    return request(`${API_PREFIX}/billing/subscriptions?limit=${limit}`);
   }
 
   clearAdminCache(): void {

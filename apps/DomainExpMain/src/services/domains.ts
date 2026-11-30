@@ -58,7 +58,7 @@ export function mapBackendDomainToDomainItem(d: BackendDomain): DomainItem {
 
   const expDate = d.expiresAt || '';
   const calculatedDays = expDate ? calculateDaysRemaining(expDate) : undefined;
-  const daysRemaining = calculatedDays !== undefined ? calculatedDays : 0;
+  const daysRemaining = calculatedDays;
   const status: 'critical' | 'warning' | 'safe' =
     calculatedDays !== undefined && calculatedDays <= 14
       ? 'critical'
@@ -230,10 +230,23 @@ export async function fetchDomainsList(options?: { forceRefresh?: boolean }): Pr
             const key = m.name.toLowerCase().trim();
             const existing = combinedMap.get(key);
             if (existing) {
+              const resolvedExpiresAt = m.expiresAt || existing.expiresAt || '';
+              const resolvedDays = resolvedExpiresAt
+                ? calculateDaysRemaining(resolvedExpiresAt)
+                : m.daysRemaining ?? existing.daysRemaining;
+              const resolvedStatus: 'critical' | 'warning' | 'safe' =
+                resolvedDays !== undefined && resolvedDays <= 14
+                  ? 'critical'
+                  : resolvedDays !== undefined && resolvedDays <= 30
+                  ? 'warning'
+                  : 'safe';
               combinedMap.set(key, {
                 ...existing,
                 ...m,
                 id: m.id || existing.id,
+                expiresAt: resolvedExpiresAt,
+                daysRemaining: resolvedDays,
+                status: resolvedStatus,
                 nameservers: existing.nameservers && existing.nameservers.length > 0 ? existing.nameservers : m.nameservers,
                 registrar: existing.registrar && !existing.registrar.includes('Provider (') ? existing.registrar : m.registrar,
                 providerAccountId: m.providerAccountId || existing.providerAccountId,
@@ -283,7 +296,7 @@ export async function createDomain(data: {
   const logoUrl = getDomainLogoUrl(cleanName);
   const realRegistrar = data.registrar?.trim() || 'Authoritative Registry';
   const realExpDate = '';
-  const daysRemaining = 0;
+  const daysRemaining: number | undefined = undefined;
 
   let backendId = `dom-${Date.now()}`;
 
@@ -341,10 +354,13 @@ export async function createDomain(data: {
       }
       const updatedRegDate = live.registrationDate || newDomain.registrationDate;
       const updatedExpDate = live.expirationDate ? new Date(live.expirationDate).toISOString() : newDomain.expiresAt;
-      const expTime = updatedExpDate ? new Date(updatedExpDate).getTime() : NaN;
-      const calculatedDays = isNaN(expTime)
-        ? newDomain.daysRemaining
-        : Math.max(0, Math.ceil((expTime - Date.now()) / (1000 * 60 * 60 * 24)));
+      const calculatedDays = updatedExpDate ? calculateDaysRemaining(updatedExpDate) : newDomain.daysRemaining;
+      const updatedStatus: 'critical' | 'warning' | 'safe' =
+        calculatedDays !== undefined && calculatedDays <= 14
+          ? 'critical'
+          : calculatedDays !== undefined && calculatedDays <= 30
+          ? 'warning'
+          : 'safe';
 
       const freshDomain: DomainItem = {
         ...newDomain,
@@ -352,10 +368,18 @@ export async function createDomain(data: {
         registrationDate: updatedRegDate,
         expiresAt: updatedExpDate,
         daysRemaining: calculatedDays,
+        status: updatedStatus,
         nameservers: live.nameservers && live.nameservers.length > 0 ? live.nameservers : newDomain.nameservers,
       };
 
       await updateDomainRecord(newDomain.id, freshDomain);
+      invalidateCache('domains_list');
+      if (updatedExpDate && isValidUuid(newDomain.id)) {
+        apiPatch(`/domains/${newDomain.id}`, {
+          expiresAt: updatedExpDate,
+          registeredAt: updatedRegDate,
+        }).catch(() => {});
+      }
     } catch {}
   })();
 
