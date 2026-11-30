@@ -109,7 +109,7 @@ export const AuthCard: React.FC<React.PropsWithChildren<{ title: string; subtitl
           <div aria-hidden="true" className="absolute -bottom-28 -left-32 h-96 w-96 rounded-full border border-white/15 bg-white/5" />
           <a href={landingUrl} className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-lg text-lg font-bold tracking-tight text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
             <img src="/logo.png" alt="DomainExpert" className="h-9 w-9 rounded-xl object-cover shadow-micro border border-white/20" />
-            DomainPulse
+            DomainExpert
           </a>
           <div className="relative z-10">
             <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-caption-xs font-semibold tracking-wide text-white/90">
@@ -136,7 +136,7 @@ export const AuthCard: React.FC<React.PropsWithChildren<{ title: string; subtitl
           <div className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2 text-body-sm font-bold tracking-tight text-on-surface lg:hidden">
               <img src="/logo.png" alt="DomainExpert" className="h-8 w-8 rounded-lg object-cover shadow-micro border border-outline-variant/30" />
-              DomainPulse
+              DomainExpert
             </span>
             <a href={landingUrl} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-body-sm font-semibold text-primary transition-colors hover:bg-primary-fixed/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
               <span className="material-symbols-outlined text-[18px]">arrow_back</span>
