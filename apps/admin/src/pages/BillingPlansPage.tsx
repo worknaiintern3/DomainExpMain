@@ -73,6 +73,8 @@ export const BillingPlansPage: React.FC = () => {
     lifetimeHolders: 0,
   });
   const [subscriptions, setSubscriptions] = useState<BillingSubscriptionDto[]>([]);
+  const [subscriberSearch, setSubscriberSearch] = useState<string>('');
+  const [subscriberStatusFilter, setSubscriberStatusFilter] = useState<'all' | 'active' | 'expired' | 'cancelled'>('all');
 
   // Live preview state
   const [previewCycle, setPreviewCycle] = useState<'monthly' | 'yearly'>('monthly');
@@ -314,6 +316,24 @@ export const BillingPlansPage: React.FC = () => {
     return `Continue — ${previewPlan.name}, ${price}${suffix}`;
   }, [previewPlan, previewCycle]);
 
+  const filteredSubscriptions = useMemo(() => {
+    const q = subscriberSearch.trim().toLowerCase();
+    return subscriptions.filter((sub) => {
+      if (subscriberStatusFilter !== 'all' && sub.status !== subscriberStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        sub.userName.toLowerCase().includes(q) ||
+        sub.userEmail.toLowerCase().includes(q) ||
+        sub.userId.toLowerCase().includes(q) ||
+        sub.planName.toLowerCase().includes(q) ||
+        (sub.razorpayPaymentId || '').toLowerCase().includes(q) ||
+        (sub.razorpayOrderId || '').toLowerCase().includes(q)
+      );
+    });
+  }, [subscriptions, subscriberSearch, subscriberStatusFilter]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -385,7 +405,7 @@ export const BillingPlansPage: React.FC = () => {
         {[
           { id: 'plans' as TabMode, label: `Pricing Plans (${plans.length})` },
           { id: 'paywall' as TabMode, label: 'Paywall Copy & Legal Links' },
-          { id: 'subscribers' as TabMode, label: `Subscribers (${subscriptions.length})` },
+          { id: 'subscribers' as TabMode, label: `Subscribers & Payments (${subscriptions.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -840,9 +860,42 @@ export const BillingPlansPage: React.FC = () => {
 
       {activeTab === 'subscribers' ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/75 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <input
+                type="text"
+                value={subscriberSearch}
+                onChange={(e) => setSubscriberSearch(e.target.value)}
+                placeholder="Search user email, name, plan, pay_... or order_..."
+                className="w-full sm:w-80 px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500"
+              />
+              <select
+                value={subscriberStatusFilter}
+                onChange={(e) =>
+                  setSubscriberStatusFilter(
+                    e.target.value as 'all' | 'active' | 'expired' | 'cancelled',
+                  )
+                }
+                className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active Only</option>
+                <option value="expired">Expired</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Showing {filteredSubscriptions.length} of {subscriptions.length}
+            </span>
+          </div>
+
           {subscriptions.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              No plan activations recorded yet. When users choose a plan in the mobile app, they appear here.
+              No plan activations recorded yet. When users pay via Razorpay in the mobile app or website, they appear here.
+            </div>
+          ) : filteredSubscriptions.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-500">
+              No subscribers match your search or status filter.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -853,13 +906,14 @@ export const BillingPlansPage: React.FC = () => {
                     <th className="py-3 px-4 font-semibold">Plan</th>
                     <th className="py-3 px-4 font-semibold">Cycle</th>
                     <th className="py-3 px-4 font-semibold">Amount</th>
+                    <th className="py-3 px-4 font-semibold">Gateway & Payment ID</th>
                     <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 font-semibold">Started</th>
+                    <th className="py-3 px-4 font-semibold">Started / Expires</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                  {subscriptions.map((sub) => (
-                    <tr key={sub.id}>
+                  {filteredSubscriptions.map((sub) => (
+                    <tr key={sub.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                       <td className="py-3 px-4">
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {sub.userName}
@@ -869,9 +923,34 @@ export const BillingPlansPage: React.FC = () => {
                       <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
                         {sub.planName}
                       </td>
-                      <td className="py-3 px-4 uppercase text-slate-500">{sub.billingCycle}</td>
+                      <td className="py-3 px-4 uppercase text-slate-500">
+                        {sub.billingCycle === 'one_time' ? 'Lifetime' : sub.billingCycle}
+                      </td>
                       <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
                         {formatCurrency(sub.currencySymbol, sub.amount)}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              sub.paymentProvider === 'razorpay'
+                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                            }`}
+                          >
+                            {sub.paymentProvider === 'razorpay' ? 'Razorpay' : 'Manual'}
+                          </span>
+                          {sub.razorpayPaymentId ? (
+                            <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                              {sub.razorpayPaymentId}
+                            </span>
+                          ) : null}
+                        </div>
+                        {sub.razorpayOrderId ? (
+                          <div className="mt-0.5 font-mono text-[10px] text-slate-400">
+                            {sub.razorpayOrderId}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="py-3 px-4">
                         <span
@@ -885,7 +964,12 @@ export const BillingPlansPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-slate-500">
-                        {new Date(sub.startedAt).toLocaleDateString()}
+                        <div>{new Date(sub.startedAt).toLocaleDateString()}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {sub.expiresAt
+                            ? `Exp: ${new Date(sub.expiresAt).toLocaleDateString()}`
+                            : 'Lifetime'}
+                        </div>
                       </td>
                     </tr>
                   ))}

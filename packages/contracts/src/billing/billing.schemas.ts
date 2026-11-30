@@ -96,6 +96,9 @@ export const BillingSubscriptionDtoSchema = z.object({
   currencySymbol: z.string(),
   amount: z.number(),
   status: z.enum(['active', 'cancelled', 'expired']),
+  paymentProvider: z.enum(['razorpay', 'manual']).optional(),
+  razorpayOrderId: z.string().nullable().optional(),
+  razorpayPaymentId: z.string().nullable().optional(),
   startedAt: z.string(),
   expiresAt: z.string().nullable().optional(),
   createdAt: z.string(),
@@ -104,4 +107,37 @@ export const BillingSubscriptionDtoSchema = z.object({
 export type BillingSubscriptionDto = z.infer<
   typeof BillingSubscriptionDtoSchema
 >;
+
+export const CreateRazorpayOrderRequestSchema = z.object({
+  planId: z.string().min(1),
+  billingCycle: BillingCycleSchema,
+});
+export type CreateRazorpayOrderRequest = z.infer<
+  typeof CreateRazorpayOrderRequestSchema
+>;
+
+export const VerifyRazorpayPaymentRequestSchema = z.object({
+  razorpay_order_id: z.string().min(1),
+  razorpay_payment_id: z.string().min(1),
+  razorpay_signature: z.string().min(1),
+});
+export type VerifyRazorpayPaymentRequest = z.infer<
+  typeof VerifyRazorpayPaymentRequestSchema
+>;
+
+export const RazorpayOrderResponseSchema = z.object({
+  orderId: z.string(),
+  keyId: z.string(),
+  amount: z.number().int(),
+  currency: z.string(),
+  planId: z.string(),
+  planName: z.string(),
+  billingCycle: BillingCycleSchema,
+  checkoutToken: z.string(),
+  prefill: z.object({
+    name: z.string(),
+    email: z.string(),
+  }),
+});
+export type RazorpayOrderResponse = z.infer<typeof RazorpayOrderResponseSchema>;
 

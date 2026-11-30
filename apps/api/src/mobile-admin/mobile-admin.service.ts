@@ -582,6 +582,7 @@ export class MobileAdminService {
       providerAccounts,
       sessions,
       whoisList,
+      billingSubscriptions,
     ] = await Promise.all([
       cols.users.find({}).toArray().catch(() => []),
       cols.workspaces.find({}).toArray().catch(() => []),
@@ -593,6 +594,7 @@ export class MobileAdminService {
       cols.providerAccounts?.find({}).toArray().catch(() => []) || [],
       cols.sessions?.find({ revokedAt: null }).toArray().catch(() => []) || [],
       db.collection('whoisRecords').find({}).toArray().catch(() => []) || [],
+      cols.billingSubscriptions?.find({}).sort({ startedAt: -1 }).toArray().catch(() => []) || [],
     ]);
 
     const paMap = new Map<string, any>();
@@ -634,7 +636,18 @@ export class MobileAdminService {
       sessionsByUser.set(sess.userId, arr);
     }
 
+    const activeSubByUser = new Map<string, any>();
+    const nowMs = Date.now();
+    for (const sub of billingSubscriptions) {
+      if (sub.status !== 'active') continue;
+      if (sub.expiresAt && new Date(sub.expiresAt).getTime() <= nowMs) continue;
+      if (!activeSubByUser.has(sub.userId)) {
+        activeSubByUser.set(sub.userId, sub);
+      }
+    }
+
     let result = users.map((u: any) => {
+      const activeSub = activeSubByUser.get(u.id) || null;
       const wsIds = wsByUser.get(u.id) || [];
       const userDevices = deviceTokensByUser.get(u.id) || [];
       const userSessions = sessionsByUser.get(u.id) || [];
@@ -661,7 +674,26 @@ export class MobileAdminService {
         status: (u as any).isSuspended ? 'suspended' : 'active',
         personalWorkspaceId: u.personalWorkspaceId,
         type: userType,
-        plan: (u as any).plan || 'Pro',
+        plan: activeSub ? activeSub.planName : ((u as any).plan || 'Free'),
+        billing: {
+          hasActivePlan: Boolean(activeSub),
+          activeSubscription: activeSub
+            ? {
+                id: activeSub.id,
+                planId: activeSub.planId,
+                planName: activeSub.planName,
+                billingCycle: activeSub.billingCycle,
+                currencySymbol: activeSub.currencySymbol || '₹',
+                amount: activeSub.amount,
+                status: activeSub.status,
+                paymentProvider: activeSub.paymentProvider || 'manual',
+                razorpayOrderId: activeSub.razorpayOrderId || null,
+                razorpayPaymentId: activeSub.razorpayPaymentId || null,
+                startedAt: activeSub.startedAt,
+                expiresAt: activeSub.expiresAt || null,
+              }
+            : null,
+        },
         createdAt: u.createdAt,
         updatedAt: u.updatedAt,
         lastLoginAt: userSessions[0]?.lastSeenAt || userSessions[0]?.createdAt || u.updatedAt || u.createdAt,
@@ -814,6 +846,8 @@ export class MobileAdminService {
       userHistory,
       auditEvents,
       whoisList,
+      userSubscriptions,
+      userOrders,
     ] = await Promise.all([
       cols.workspaces.find({ id: { $in: allWsIds } }).toArray().catch(() => []),
       cols.domains?.find({ workspaceId: { $in: allWsIds } } as any).toArray().catch(() => []) || [],
@@ -825,7 +859,17 @@ export class MobileAdminService {
       cols.notificationHistory?.find({ userId: user.id } as any).sort({ createdAt: -1 }).limit(50).toArray().catch(() => []) || [],
       cols.mobileAuditLogs?.find({ userId: user.id } as any).sort({ createdAt: -1 }).limit(50).toArray().catch(() => []) || [],
       db.collection('whoisRecords').find({}).toArray().catch(() => []) || [],
+      cols.billingSubscriptions?.find({ userId: user.id } as any).sort({ startedAt: -1 }).limit(50).toArray().catch(() => []) || [],
+      cols.billingOrders?.find({ userId: user.id } as any).sort({ createdAt: -1 }).limit(50).toArray().catch(() => []) || [],
     ]);
+
+    const detailNowMs = Date.now();
+    const activeSub =
+      userSubscriptions.find(
+        (sub: any) =>
+          sub.status === 'active' &&
+          (!sub.expiresAt || new Date(sub.expiresAt).getTime() > detailNowMs),
+      ) || null;
 
     const paMap = new Map<string, any>();
     for (const p of userProviderAccounts) {
@@ -852,7 +896,54 @@ export class MobileAdminService {
       suspendReason: (user as any).suspendReason || null,
       personalWorkspaceId: user.personalWorkspaceId,
       type: userType,
-      plan: (user as any).plan || 'Pro',
+      plan: activeSub ? activeSub.planName : ((user as any).plan || 'Free'),
+      billing: {
+        hasActivePlan: Boolean(activeSub),
+        activeSubscription: activeSub
+          ? {
+              id: activeSub.id,
+              planId: activeSub.planId,
+              planName: activeSub.planName,
+              billingCycle: activeSub.billingCycle,
+              currencySymbol: activeSub.currencySymbol || '₹',
+              amount: activeSub.amount,
+              status: activeSub.status,
+              paymentProvider: activeSub.paymentProvider || 'manual',
+              razorpayOrderId: activeSub.razorpayOrderId || null,
+              razorpayPaymentId: activeSub.razorpayPaymentId || null,
+              startedAt: activeSub.startedAt,
+              expiresAt: activeSub.expiresAt || null,
+            }
+          : null,
+        subscriptions: userSubscriptions.map((sub: any) => ({
+          id: sub.id,
+          planId: sub.planId,
+          planName: sub.planName,
+          billingCycle: sub.billingCycle,
+          currencySymbol: sub.currencySymbol || '₹',
+          amount: sub.amount,
+          status: sub.status,
+          paymentProvider: sub.paymentProvider || 'manual',
+          razorpayOrderId: sub.razorpayOrderId || null,
+          razorpayPaymentId: sub.razorpayPaymentId || null,
+          startedAt: sub.startedAt,
+          expiresAt: sub.expiresAt || null,
+        })),
+        orders: userOrders.map((ord: any) => ({
+          id: ord.id,
+          planId: ord.planId,
+          planName: ord.planName,
+          billingCycle: ord.billingCycle,
+          currencySymbol: ord.currencySymbol || '₹',
+          currency: ord.currency || 'INR',
+          amount: ord.amount,
+          razorpayOrderId: ord.razorpayOrderId,
+          razorpayPaymentId: ord.razorpayPaymentId || null,
+          status: ord.status,
+          createdAt: ord.createdAt,
+          updatedAt: ord.updatedAt,
+        })),
+      },
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
       lastLoginAt: userSessions[0]?.lastSeenAt || userSessions[0]?.createdAt || user.updatedAt,

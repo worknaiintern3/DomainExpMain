@@ -21,6 +21,8 @@ import { Button } from '@/components/common/Button';
 import { IconButton } from '@/components/common/IconButton';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 
 type LoadState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -130,6 +132,7 @@ function AppIcon({ app }: { app: PlayStoreAppItem }): React.ReactElement {
 }
 
 export const PlayStoreSearchPage: React.FC = () => {
+  const { hasActivePlan } = useBillingAccess();
   const [query, setQuery] = useState('');
   const [searchState, setSearchState] = useState<LoadState>('idle');
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -556,9 +559,11 @@ export const PlayStoreSearchPage: React.FC = () => {
                 </div>
               )}
 
-              {apps.length > 0 && (
-                <ul className="mt-unit-lg grid max-h-[36rem] grid-cols-1 gap-unit-md overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
-                  {apps.map((app) => (
+              {apps.length > 0 && (() => {
+                const FREE_PREVIEW_COUNT = 2;
+                const visibleApps = hasActivePlan ? apps : apps.slice(0, FREE_PREVIEW_COUNT);
+                const gatedApps = hasActivePlan ? [] : apps.slice(FREE_PREVIEW_COUNT);
+                const renderAppCard = (app: PlayStoreAppItem) => (
                     <li
                       className="flex min-w-0 flex-col gap-unit-sm rounded-lg border border-outline-variant/30 bg-surface-container-low p-unit-sm"
                       key={app.id}
@@ -622,9 +627,52 @@ export const PlayStoreSearchPage: React.FC = () => {
                         )}
                       </div>
                     </li>
-                  ))}
-                </ul>
-              )}
+                );
+
+                return (
+                  <div className="mt-unit-lg space-y-4">
+                    <ul className="grid grid-cols-1 gap-unit-md sm:grid-cols-2 xl:grid-cols-3">
+                      {visibleApps.map(renderAppCard)}
+                    </ul>
+
+                    {!hasActivePlan && (
+                      <PlanUpgradeGate
+                        locked
+                        compact
+                        title={
+                          gatedApps.length > 0
+                            ? `Unlock ${gatedApps.length} More Published Apps`
+                            : 'Upgrade Plan for Full Play Store Analytics'
+                        }
+                        description="Previewing the first few apps. Upgrade your plan to browse all developer releases, ratings, and full tracking features."
+                        highlights={['All Developer Apps', 'Full Ratings & Package IDs', 'Unlimited App Tracking']}
+                      >
+                        <ul className="grid grid-cols-1 gap-unit-md sm:grid-cols-2 xl:grid-cols-3">
+                          {gatedApps.length > 0 ? (
+                            gatedApps.map(renderAppCard)
+                          ) : (
+                            [1, 2, 3].map((slot) => (
+                              <li
+                                key={slot}
+                                className="flex flex-col gap-unit-sm rounded-lg border border-outline-variant/30 bg-surface-container-low p-unit-sm"
+                              >
+                                <div className="flex items-center gap-unit-sm">
+                                  <div className="h-11 w-11 rounded-lg bg-surface-container-high" />
+                                  <div className="flex-1 space-y-1.5">
+                                    <div className="h-3.5 w-28 rounded bg-surface-container-high" />
+                                    <div className="h-2.5 w-36 rounded bg-surface-container" />
+                                  </div>
+                                </div>
+                                <div className="h-7 w-full rounded bg-surface-container" />
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </PlanUpgradeGate>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           )}
         </section>

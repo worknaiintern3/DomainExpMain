@@ -5,11 +5,13 @@ import {
   type BillingPaywallConfig,
   type BillingPlan,
   type MyBillingStateResponse,
+  createRazorpayOrder,
+  emitBillingUpdated,
   fetchBillingPlans,
   fetchMyBillingState,
   restoreBillingPurchases,
-  subscribeToBillingPlan,
 } from '@/api/billing';
+import { launchWebRazorpayCheckout } from '@/lib/razorpayCheckout';
 
 const DEFAULT_CONFIG: BillingPaywallConfig = {
   id: 'default',
@@ -124,16 +126,24 @@ export const BillingPage: React.FC = () => {
     setSubmitting(true);
     setNotice(null);
     try {
-      const res = await subscribeToBillingPlan(selectedPlan.id, cycle);
-      setNotice({
-        type: 'success',
-        text: res.message || `Activated ${selectedPlan.name} plan.`,
-      });
-      await loadBillingData();
+      const order = await createRazorpayOrder(selectedPlan.id, cycle);
+      const result = await launchWebRazorpayCheckout(order);
+      if (result.paid) {
+        setNotice({
+          type: 'success',
+          text: result.message || `Activated ${selectedPlan.name} plan.`,
+        });
+        await loadBillingData();
+      } else {
+        setNotice({
+          type: 'info',
+          text: result.message || 'Payment checkout closed.',
+        });
+      }
     } catch (err: any) {
       setNotice({
         type: 'error',
-        text: err?.message || 'Could not activate selected plan.',
+        text: err?.detail || err?.message || 'Could not complete Razorpay payment.',
       });
     } finally {
       setSubmitting(false);
@@ -151,6 +161,7 @@ export const BillingPage: React.FC = () => {
         text: res.message,
       });
       if (res.restored) {
+        emitBillingUpdated();
         await loadBillingData();
       }
     } catch (err: any) {

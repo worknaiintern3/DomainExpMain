@@ -5,9 +5,11 @@ import { archiveInventory, getInventory, updateInventory } from '@/api/inventory
 import { getImmediateRelationships, getServerHostedApplications } from '@/api/read-models';
 import type { Server } from '@/api/types';
 import { Button } from '@/components/common/Button';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
 import { EntityAssociations } from '@/components/integration/EntityAssociations';
 import { InventoryState, ResourceFormModal, StatePanel } from '@/components/integration/InventoryWorkspace';
 import { serverConfiguration } from '@/features/integration/resource-configs';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 import { useProviderLabels } from '@/features/provider-accounts/useProviderLabels';
 import { ServerAvailabilitySection } from '@/features/server-details/components/ServerAvailabilitySection';
 import {
@@ -24,6 +26,7 @@ const metadata = (value: string | null) => value || 'Not recorded';
 
 export const ServerDetailPage: React.FC = () => {
   const { serverId = '' } = useParams<{ serverId: string }>();
+  const { hasActivePlan } = useBillingAccess();
   const [server, setServer] = useState<Server | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +102,13 @@ export const ServerDetailPage: React.FC = () => {
         ].map(([icon, label, value]) => <div key={label} className="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-unit-md shadow-sm"><div className="flex items-center justify-between"><span className="text-caption-xs font-semibold uppercase tracking-wider text-secondary">{label}</span><span className="material-symbols-outlined text-[20px] text-primary">{icon}</span></div><p className="mt-unit-xs break-words text-headline-sm font-semibold text-on-surface">{value}</p><p className="mt-1 text-caption-xs text-secondary">Stored metadata</p></div>)}
       </section>
 
+      <PlanUpgradeGate
+        locked={!hasActivePlan}
+        title="Upgrade Plan to See Full Server Telemetry & Specs"
+        description="You're viewing basic server identity. Upgrade your plan to unlock live availability checks, CPU/RAM/Disk specs, OS details, and hosted applications."
+        highlights={['Live Availability Ping', 'CPU, RAM & Disk Specs', 'Hosted Applications']}
+      >
+      <div className="flex w-full flex-col gap-unit-lg">
       <ServerAvailabilitySection serverId={server.id} inventoryState={server.inventoryState} primaryIp={server.primaryIp} hostname={server.hostname} />
 
       <div className="rounded-xl border border-primary/15 bg-primary/5 p-unit-md"><div className="flex items-start gap-unit-sm"><span className="material-symbols-outlined text-[20px] text-primary">info</span><div><p className="text-label-md font-semibold text-on-surface">Provider data is stored metadata</p><p className="mt-1 text-body-sm text-secondary">CPU, memory, disk, and provider status below are as last reported at provider sync time, not live usage or observed network availability. Uptime percentage, renewal, and billing telemetry are not supplied here.</p></div></div></div>
@@ -154,6 +164,8 @@ export const ServerDetailPage: React.FC = () => {
       </section>
 
       <EntityAssociations title="Hosted applications and immediate relationships" sources={associationSources} />
+      </div>
+      </PlanUpgradeGate>
       {editing && <ResourceFormModal config={config} record={server} onClose={() => setEditing(false)} onSaved={setServer} />}
     </div>
   );

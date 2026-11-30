@@ -7,6 +7,7 @@ import { getDomainMetadata, refreshDomainMetadata } from '@/api/metadata';
 import { getImmediateRelationships } from '@/api/read-models';
 import type { Domain, DomainMetadataResponse, DomainMetadataSource } from '@/api/types';
 import { Button } from '@/components/common/Button';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
 import { EntityAssociations } from '@/components/integration/EntityAssociations';
 import {
   InventoryState,
@@ -26,6 +27,7 @@ import { useProviderLabels } from '@/features/provider-accounts/useProviderLabel
 
 import { formatDate as formatDateOnly, formatDateTime } from '@/lib/format';
 import { expiryTier } from '@/lib/expiry';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 import { usePreferences } from '@/preferences/PreferencesContext';
 const formatDate = (value: string | null, includeTime = false) =>
   includeTime ? formatDateTime(value, 'Unknown') : formatDateOnly(value, 'Unknown');
@@ -63,6 +65,7 @@ const SOURCE_KEYS: readonly DomainMetadataSource[] = ['rdap', 'dns', 'tls', 'htt
 
 export const DomainDetailPage: React.FC = () => {
   const { domainId = '' } = useParams<{ domainId: string }>();
+  const { hasActivePlan } = useBillingAccess();
   const { portfolio, status: preferencesStatus } = usePreferences();
   // Only the sources enabled in Portfolio settings are refreshed by "Refresh metadata" and by auto-refresh.
   const enabledSources = SOURCE_KEYS.filter((source) => portfolio.metadataSources[source]);
@@ -314,6 +317,12 @@ export const DomainDetailPage: React.FC = () => {
         ))}
       </section>
 
+      <PlanUpgradeGate
+        locked={!hasActivePlan}
+        title="Upgrade Plan to See Full Domain Intelligence"
+        description="You're viewing basic registration highlights. Upgrade your plan to unlock live WHOIS/RDAP records, DNS lookups, TLS status, monitoring, and full technical metadata."
+        highlights={['Live WHOIS & RDAP', 'DNS & SSL Records', 'Uptime & Monitoring']}
+      >
       <div className="grid grid-cols-1 items-start gap-unit-lg xl:grid-cols-3">
         <div className="flex flex-col gap-unit-lg xl:col-span-2">
           <EntityAssociations title="Immediate inventory relationships" sources={associationSources} />
@@ -358,6 +367,7 @@ export const DomainDetailPage: React.FC = () => {
           <section className="rounded-xl border border-outline-variant/40 bg-surface-container-low p-unit-lg"><div className="flex gap-unit-sm"><span className="material-symbols-outlined text-primary">visibility_off</span><div><h2 className="text-label-lg font-semibold">Unavailable telemetry</h2><p className="mt-unit-xs text-caption-xs leading-relaxed text-secondary">Uptime, live health, pricing, renewal cost, traffic, and utilization are not provided by the current API and are intentionally not shown.</p></div></div></section>
         </aside>
       </div>
+      </PlanUpgradeGate>
 
       {editing && <ResourceFormModal config={config} record={domain} onClose={() => setEditing(false)} onSaved={setDomain} />}
     </div>

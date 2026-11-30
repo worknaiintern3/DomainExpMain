@@ -10,6 +10,8 @@ import {
 import type { Application, EntityReference } from '@/api/types';
 import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/common/Button';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 import {
   InventoryState,
   ResourceFormModal,
@@ -136,6 +138,7 @@ const ApplicationAssociations: React.FC<{ applicationId: string }> = ({ applicat
 
 export const WebsiteDetailPage: React.FC = () => {
   const { websiteId = '' } = useParams<{ websiteId: string }>();
+  const { hasActivePlan } = useBillingAccess();
   const [record, setRecord] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +225,13 @@ export const WebsiteDetailPage: React.FC = () => {
         <DetailCell label="Last updated" value={new Date(record.updatedAt).toLocaleString()} />
       </dl>
 
+      <PlanUpgradeGate
+        locked={record.kind !== 'WEBSITE' && !hasActivePlan}
+        title="Upgrade Plan to See Full Application Details"
+        description="You're viewing basic app identity. Upgrade your plan to unlock complete store metadata, notes, lifecycle details, and infrastructure relationships."
+        highlights={['Full App Config', 'Infrastructure Mappings', 'Store & Release Metadata']}
+      >
+      <div className="flex w-full flex-col gap-unit-md">
       <div className="grid grid-cols-1 gap-unit-md lg:grid-cols-3">
         <section className="rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-unit-lg shadow-sm lg:col-span-2">
           <p className="text-caption-xs font-semibold uppercase tracking-wider text-secondary">Stored metadata</p>
@@ -242,6 +252,8 @@ export const WebsiteDetailPage: React.FC = () => {
       </div>
 
       <ApplicationAssociations applicationId={record.id} />
+      </div>
+      </PlanUpgradeGate>
 
       <div className="flex items-start gap-unit-sm rounded-xl border border-outline-variant/20 bg-surface-container-low p-unit-md"><span className="material-symbols-outlined text-[18px] text-primary">info</span><p className="text-caption-xs text-secondary">DomainPulse currently shows stored application metadata and database-backed graph mappings. Runtime health, environment, technology detection, ports, repositories, SSL, deployment status, and uptime monitoring are not connected.</p></div>
       {editing && <ResourceFormModal config={applicationConfiguration} record={record} onClose={() => setEditing(false)} onSaved={setRecord} />}

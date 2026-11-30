@@ -47,6 +47,7 @@ export const MONGO_COLLECTIONS = {
   BILLING_PLANS: 'billingPlans',
   BILLING_CONFIG: 'billingConfig',
   BILLING_SUBSCRIPTIONS: 'billingSubscriptions',
+  BILLING_ORDERS: 'billingOrders',
 } as const;
 
 export async function ensureMongoIndexes(db: Db): Promise<void> {
@@ -331,5 +332,11 @@ export async function ensureMongoIndexes(db: Db): Promise<void> {
   await db.collection(MONGO_COLLECTIONS.BILLING_SUBSCRIPTIONS).createIndexes([
     { key: { id: 1 }, unique: true, name: 'billing_subscriptions_id_unique' },
     { key: { userId: 1, createdAt: -1 }, name: 'billing_subscriptions_user_idx' },
+  ]);
+
+  await db.collection(MONGO_COLLECTIONS.BILLING_ORDERS).createIndexes([
+    { key: { id: 1 }, unique: true, name: 'billing_orders_id_unique' },
+    { key: { razorpayOrderId: 1 }, unique: true, name: 'billing_orders_rp_order_unique' },
+    { key: { userId: 1, createdAt: -1 }, name: 'billing_orders_user_idx' },
   ]);
 }

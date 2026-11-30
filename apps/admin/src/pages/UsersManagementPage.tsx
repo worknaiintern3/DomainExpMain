@@ -137,6 +137,12 @@ export const UsersManagementPage: React.FC = () => {
     });
   }, [users, currentTab, roleFilter, statusFilter, planFilter, searchQuery]);
 
+  const availablePlans = useMemo(() => {
+    const defaults = ['Starter', 'Pro', 'Business', 'Lifetime', 'Enterprise', 'Free'];
+    const dynamic = Array.from(new Set(users.map((u) => u.plan).filter(Boolean)));
+    return Array.from(new Set([...defaults, ...dynamic]));
+  }, [users]);
+
   // Tab-specific metrics calculations
   const metrics = useMemo(() => {
     const webUsers = users.filter(
@@ -479,9 +485,11 @@ export const UsersManagementPage: React.FC = () => {
             className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500 font-medium"
           >
             <option value="all">All Plans</option>
-            <option value="Enterprise">Enterprise</option>
-            <option value="Pro">Pro</option>
-            <option value="Free">Free</option>
+            {availablePlans.map((planName) => (
+              <option key={planName} value={planName}>
+                {planName}
+              </option>
+            ))}
           </select>
 
           {searchQuery || roleFilter !== 'all' || statusFilter !== 'all' || planFilter !== 'all' ? (
@@ -677,9 +685,18 @@ export const UsersManagementPage: React.FC = () => {
 
                     {/* Plan Column */}
                     <td className="py-4 px-4">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30">
-                        {user.plan}
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30">
+                          {user.plan}
+                        </span>
+                        {user.billing?.activeSubscription ? (
+                          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                            {user.billing.activeSubscription.paymentProvider === 'razorpay'
+                              ? `Razorpay ✓ · ${user.billing.activeSubscription.currencySymbol}${user.billing.activeSubscription.amount}`
+                              : `Paid · ${user.billing.activeSubscription.currencySymbol}${user.billing.activeSubscription.amount}`}
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
 
                     {/* Last Login Column */}

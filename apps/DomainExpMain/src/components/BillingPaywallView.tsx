@@ -15,10 +15,12 @@ import {
   type BillingPaywallConfig,
   type BillingPlan,
   type BillingSubscriptionItem,
+  createRazorpayOrder,
   fetchBillingPlans,
   fetchMyBillingState,
+  notifyBillingUpdated,
   restoreBillingPurchases,
-  subscribeToBillingPlan,
+  startMobileRazorpayCheckout,
 } from '../services/billing';
 
 interface BillingPaywallViewProps {
@@ -138,15 +140,32 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
 
     setSubmitting(true);
     try {
-      const res = await subscribeToBillingPlan(selectedPlan.id, cycle);
-      setActiveSub(res.subscription);
-      onSubscriptionChanged?.(res.subscription);
-      onNotify('Plan Activated', res.message || `Subscribed to ${selectedPlan.name}.`, 'success');
-      onClose();
+      const order = await createRazorpayOrder(selectedPlan.id, cycle);
+      const result = await startMobileRazorpayCheckout(order);
+      if (result.paid) {
+        const refreshed = await fetchMyBillingState().catch(() => null);
+        if (refreshed?.activeSubscription) {
+          setActiveSub(refreshed.activeSubscription);
+          onSubscriptionChanged?.(refreshed.activeSubscription);
+        }
+        notifyBillingUpdated();
+        onNotify(
+          'Payment Successful',
+          result.message || `Activated ${selectedPlan.name} plan.`,
+          'success',
+        );
+        onClose();
+      } else {
+        onNotify(
+          result.cancelled ? 'Payment Cancelled' : 'Payment Incomplete',
+          result.message || 'Payment checkout was closed.',
+          'info',
+        );
+      }
     } catch (err: any) {
       onNotify(
-        'Subscription Error',
-        err?.message || 'Could not activate selected plan. Please try again.',
+        'Payment Error',
+        err?.message || 'Could not start Razorpay checkout. Please try again.',
         'error',
       );
     } finally {

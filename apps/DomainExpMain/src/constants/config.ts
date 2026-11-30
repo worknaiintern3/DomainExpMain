@@ -69,14 +69,7 @@ const getInitialApiUrl = (): string => {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 
   if (Platform.OS === 'web') {
-    if (envUrl) return envUrl;
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ) {
-      return 'http://localhost:4000/api/v1';
-    }
-    return PRODUCTION_API_URL;
+    return envUrl || PRODUCTION_API_URL;
   }
 
   const liveDevIp = getExpoDevHostIp();
@@ -86,10 +79,6 @@ const getInitialApiUrl = (): string => {
       return replaceUrlHost(envUrl, liveDevIp);
     }
     return envUrl;
-  }
-
-  if (liveDevIp) {
-    return `http://${liveDevIp}:4000/api/v1`;
   }
 
   return PRODUCTION_API_URL;

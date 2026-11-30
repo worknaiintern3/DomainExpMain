@@ -9,6 +9,7 @@ import {
   IconBell,
   IconCheckCircle,
   IconCopy,
+  IconCreditCard,
   IconExternalLink,
   IconGlobe,
   IconKey,
@@ -52,7 +53,24 @@ function formatExternalAccountId(id?: string | null): string {
   return trimmed;
 }
 
-export type TabType = 'overview' | 'web' | 'apps' | 'providers' | 'mobile' | 'audit' | 'actions';
+function formatBillingCycleLabel(cycle?: string): string {
+  if (cycle === 'one_time') return 'Lifetime (One-time)';
+  if (cycle === 'yearly') return 'Yearly';
+  return 'Monthly';
+}
+
+function getBillingStatusBadgeClass(status?: string): string {
+  const normalized = String(status || '').toLowerCase();
+  if (normalized === 'active' || normalized === 'paid') {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/30';
+  }
+  if (normalized === 'created' || normalized === 'pending') {
+    return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-500/30';
+  }
+  return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700';
+}
+
+export type TabType = 'overview' | 'billing' | 'web' | 'apps' | 'providers' | 'mobile' | 'audit' | 'actions';
 
 export const UserDetailModal: React.FC<Props> = ({
   user,
@@ -313,6 +331,14 @@ export const UserDetailModal: React.FC<Props> = ({
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-500/30">
                   {currentUser.plan} Tier
                 </span>
+                {currentUser.billing?.activeSubscription ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-1">
+                    <IconCreditCard size={12} />
+                    {currentUser.billing.activeSubscription.paymentProvider === 'razorpay'
+                      ? `Razorpay · ${currentUser.billing.activeSubscription.currencySymbol}${currentUser.billing.activeSubscription.amount}`
+                      : `Active · ${currentUser.billing.activeSubscription.currencySymbol}${currentUser.billing.activeSubscription.amount}`}
+                  </span>
+                ) : null}
 
                 {/* Platform Badge */}
                 {currentUser.type === 'both' ? (
@@ -408,6 +434,30 @@ export const UserDetailModal: React.FC<Props> = ({
           >
             <IconUser size={15} />
             <span>Overview & Profile</span>
+          </button>
+
+          {/* Tab: Billing & Payments */}
+          <button
+            onClick={() => setActiveTab('billing')}
+            className={`flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
+              activeTab === 'billing'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 font-bold'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+            }`}
+          >
+            <IconCreditCard size={15} />
+            <span>Billing & Payments</span>
+            {(currentUser.billing?.orders?.length || currentUser.billing?.subscriptions?.length) ? (
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                  activeTab === 'billing'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {currentUser.billing?.orders?.length || currentUser.billing?.subscriptions?.length || 0}
+              </span>
+            ) : null}
           </button>
 
           {/* Tab 2: Domains & Servers */}
@@ -679,9 +729,32 @@ export const UserDetailModal: React.FC<Props> = ({
                     <span className="text-slate-500 dark:text-slate-400">Platform Access Role</span>
                     <span className="col-span-2 font-semibold text-blue-600 dark:text-blue-400">{currentUser.platformRole}</span>
                   </div>
-                  <div className="grid grid-cols-3 px-4 py-3">
-                    <span className="text-slate-500 dark:text-slate-400">Subscription Tier</span>
-                    <span className="col-span-2 text-slate-800 dark:text-slate-200">{currentUser.plan} Subscription</span>
+                  <div className="grid grid-cols-3 px-4 py-3 items-center">
+                    <span className="text-slate-500 dark:text-slate-400">Subscription & Payment</span>
+                    <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 text-slate-800 dark:text-slate-200">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{currentUser.plan} Subscription</span>
+                        {currentUser.billing?.activeSubscription ? (
+                          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            {currentUser.billing.activeSubscription.currencySymbol}
+                            {currentUser.billing.activeSubscription.amount} ·{' '}
+                            {formatBillingCycleLabel(currentUser.billing.activeSubscription.billingCycle)}
+                            {currentUser.billing.activeSubscription.razorpayPaymentId
+                              ? ` · ${currentUser.billing.activeSubscription.razorpayPaymentId}`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">No active paid subscription</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('billing')}
+                        className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                      >
+                        View payments
+                      </button>
+                    </div>
                   </div>
                   <div className="grid grid-cols-3 px-4 py-3">
                     <span className="text-slate-500 dark:text-slate-400">Last Observed IP & Location</span>
@@ -696,6 +769,236 @@ export const UserDetailModal: React.FC<Props> = ({
                     <span className="col-span-2 text-slate-800 dark:text-slate-200">{new Date(currentUser.updatedAt).toUTCString()}</span>
                   </div>
                 </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* TAB: BILLING & PAYMENTS */}
+          {activeTab === 'billing' ? (
+            <div className="space-y-6">
+              {/* Active Subscription Card */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-2">
+                    <IconCreditCard size={16} className="text-emerald-500" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Current Plan & Razorpay Payment Status
+                    </h3>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${getBillingStatusBadgeClass(
+                      currentUser.billing?.activeSubscription?.status || 'free',
+                    )}`}
+                  >
+                    {currentUser.billing?.activeSubscription
+                      ? `${currentUser.billing.activeSubscription.status}`
+                      : 'Free Tier'}
+                  </span>
+                </div>
+
+                {currentUser.billing?.activeSubscription ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                        Active Plan
+                      </div>
+                      <div className="mt-1 font-bold text-slate-900 dark:text-white">
+                        {currentUser.billing.activeSubscription.planName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {formatBillingCycleLabel(currentUser.billing.activeSubscription.billingCycle)}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                        Amount Paid
+                      </div>
+                      <div className="mt-1 font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {currentUser.billing.activeSubscription.currencySymbol}
+                        {currentUser.billing.activeSubscription.amount.toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Gateway:{' '}
+                        <span className="font-semibold uppercase">
+                          {currentUser.billing.activeSubscription.paymentProvider || 'manual'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                        Razorpay Payment ID
+                      </div>
+                      <div className="mt-1 font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all">
+                        {currentUser.billing.activeSubscription.razorpayPaymentId || '—'}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400 mt-0.5 break-all">
+                        {currentUser.billing.activeSubscription.razorpayOrderId || ''}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                        Validity Period
+                      </div>
+                      <div className="mt-1 text-slate-800 dark:text-slate-200 font-medium">
+                        Started:{' '}
+                        {new Date(currentUser.billing.activeSubscription.startedAt).toLocaleDateString()}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {currentUser.billing.activeSubscription.expiresAt
+                          ? `Expires: ${new Date(currentUser.billing.activeSubscription.expiresAt).toLocaleDateString()}`
+                          : 'Lifetime access'}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    This user is currently on the Free tier and does not have an active paid subscription.
+                  </p>
+                )}
+              </div>
+
+              {/* Razorpay Checkout Orders */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="px-4 py-3 bg-slate-100/60 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <span className="font-semibold text-xs text-slate-700 dark:text-slate-300">
+                    Razorpay Orders & Transactions ({currentUser.billing?.orders?.length || 0})
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Every checkout attempt & verified payment for {currentUser.email}
+                  </span>
+                </div>
+                {!currentUser.billing?.orders || currentUser.billing.orders.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No Razorpay checkout orders recorded for this user yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/40">
+                          <th className="py-2.5 px-3 font-semibold">Razorpay Order ID</th>
+                          <th className="py-2.5 px-3 font-semibold">Payment ID</th>
+                          <th className="py-2.5 px-3 font-semibold">Plan</th>
+                          <th className="py-2.5 px-3 font-semibold">Cycle</th>
+                          <th className="py-2.5 px-3 font-semibold">Amount</th>
+                          <th className="py-2.5 px-3 font-semibold">Status</th>
+                          <th className="py-2.5 px-3 font-semibold">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {currentUser.billing.orders.map((ord) => (
+                          <tr key={ord.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                              {ord.razorpayOrderId}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                              {ord.razorpayPaymentId || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                              {ord.planName}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {formatBillingCycleLabel(ord.billingCycle)}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                              {ord.currencySymbol}
+                              {ord.amount.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${getBillingStatusBadgeClass(
+                                  ord.status,
+                                )}`}
+                              >
+                                {ord.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                              {new Date(ord.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Subscription Activation History */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="px-4 py-3 bg-slate-100/60 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 font-semibold text-xs text-slate-700 dark:text-slate-300">
+                  Subscription History ({currentUser.billing?.subscriptions?.length || 0})
+                </div>
+                {!currentUser.billing?.subscriptions || currentUser.billing.subscriptions.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No subscription activations recorded for this user yet.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900/40">
+                          <th className="py-2.5 px-3 font-semibold">Plan</th>
+                          <th className="py-2.5 px-3 font-semibold">Gateway</th>
+                          <th className="py-2.5 px-3 font-semibold">Payment Ref</th>
+                          <th className="py-2.5 px-3 font-semibold">Amount</th>
+                          <th className="py-2.5 px-3 font-semibold">Status</th>
+                          <th className="py-2.5 px-3 font-semibold">Started</th>
+                          <th className="py-2.5 px-3 font-semibold">Expires</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                        {currentUser.billing.subscriptions.map((sub) => (
+                          <tr key={sub.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                              {sub.planName}{' '}
+                              <span className="text-[10px] font-normal text-slate-400">
+                                ({formatBillingCycleLabel(sub.billingCycle)})
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                              {sub.paymentProvider || 'manual'}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                              {sub.razorpayPaymentId || sub.razorpayOrderId || '—'}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                              {sub.currencySymbol}
+                              {sub.amount.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${getBillingStatusBadgeClass(
+                                  sub.status,
+                                )}`}
+                              >
+                                {sub.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                              {new Date(sub.startedAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                              {sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString() : 'Lifetime'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           ) : null}
@@ -1219,8 +1522,14 @@ export const UserDetailModal: React.FC<Props> = ({
                         className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                       >
                         <option value="Free">Free Tier</option>
+                        <option value="Starter">Starter Plan</option>
                         <option value="Pro">Pro Plan</option>
+                        <option value="Business">Business Plan</option>
+                        <option value="Lifetime">Lifetime Plan</option>
                         <option value="Enterprise">Enterprise Plan</option>
+                        {!['Free', 'Starter', 'Pro', 'Business', 'Lifetime', 'Enterprise'].includes(plan) ? (
+                          <option value={plan}>{plan} Plan</option>
+                        ) : null}
                       </select>
                     </div>
                   </div>

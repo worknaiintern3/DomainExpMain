@@ -1,20 +1,26 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
+  BillingCycleDto,
   BillingPaywallConfigDto,
   BillingPlanDto,
   BillingSubscriptionDto,
   CreateBillingPlanRequest,
+  CreateRazorpayOrderRequest,
+  RazorpayOrderResponse,
   SubscribePlanRequest,
   UpdateBillingPaywallConfigRequest,
   UpdateBillingPlanRequest,
+  VerifyRazorpayPaymentRequest,
 } from '@domainpulse/contracts';
 import type {
+  BillingOrderRecord,
   BillingPaywallConfig,
   BillingPlan,
   BillingSubscriptionRecord,
@@ -209,10 +215,120 @@ export class BillingService {
       currencySymbol: sub.currencySymbol || '₹',
       amount: sub.amount,
       status: sub.status,
+      paymentProvider: sub.paymentProvider,
+      razorpayOrderId: sub.razorpayOrderId ?? null,
+      razorpayPaymentId: sub.razorpayPaymentId ?? null,
       startedAt: new Date(sub.startedAt).toISOString(),
       expiresAt: sub.expiresAt ? new Date(sub.expiresAt).toISOString() : null,
       createdAt: new Date(sub.createdAt).toISOString(),
       updatedAt: new Date(sub.updatedAt).toISOString(),
+    };
+  }
+
+  private getRazorpayCredentials(): { keyId: string; keySecret: string } {
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+    if (!keyId || !keySecret) {
+      throw new ServiceUnavailableException(
+        'Razorpay payment gateway is not configured on the API server.',
+      );
+    }
+    return { keyId, keySecret };
+  }
+
+  private currencyCodeForSymbol(symbol?: string | null): string {
+    const clean = (symbol || '₹').trim();
+    if (clean === '$') return 'USD';
+    if (clean === '€') return 'EUR';
+    if (clean === '£') return 'GBP';
+    return 'INR';
+  }
+
+  private async resolvePlanAndAmount(
+    planId: string,
+    billingCycle: BillingCycleDto,
+  ): Promise<{ plan: BillingPlan; amount: number; currency: string }> {
+    const { billingPlans } = this.database.collections;
+    const plan = await billingPlans.findOne({ id: planId });
+    if (!plan || !plan.isActive) {
+      throw new NotFoundException('Selected billing plan is unavailable.');
+    }
+
+    let amount: number | null | undefined;
+    if (plan.planType === 'one_time') {
+      if (billingCycle !== 'one_time') {
+        throw new BadRequestException('One-time plans must use the one_time billing cycle.');
+      }
+      amount = plan.oneTimePrice;
+    } else if (billingCycle === 'monthly') {
+      amount = plan.monthlyPrice;
+    } else if (billingCycle === 'yearly') {
+      amount = plan.yearlyPrice;
+    } else {
+      throw new BadRequestException('Subscription plans require monthly or yearly billingCycle.');
+    }
+
+    if (typeof amount !== 'number' || Number.isNaN(amount) || amount < 0) {
+      throw new BadRequestException('Price is not configured for the selected billing cycle.');
+    }
+
+    return {
+      plan,
+      amount,
+      currency: this.currencyCodeForSymbol(plan.currencySymbol),
+    };
+  }
+
+  private async activateSubscriptionRecord(input: {
+    userId: string;
+    plan: BillingPlan;
+    billingCycle: BillingCycleDto;
+    amount: number;
+    paymentProvider: 'razorpay' | 'manual';
+    razorpayOrderId?: string | null;
+    razorpayPaymentId?: string | null;
+  }) {
+    const cols = this.database.collections;
+    const user = await cols.users.findOne({ id: input.userId });
+    const now = new Date();
+    const expiresAt =
+      input.billingCycle === 'monthly'
+        ? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+        : input.billingCycle === 'yearly'
+          ? new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
+          : null;
+
+    await cols.billingSubscriptions.updateMany(
+      { userId: input.userId, status: 'active' },
+      { $set: { status: 'cancelled', updatedAt: now } },
+    );
+
+    const record: BillingSubscriptionRecord = {
+      id: randomUUID(),
+      userId: input.userId,
+      userEmail: user?.email ?? '',
+      userName: user?.displayName || user?.email?.split('@')[0] || 'User',
+      planId: input.plan.id,
+      planName: input.plan.name,
+      billingCycle: input.billingCycle,
+      currencySymbol: input.plan.currencySymbol || '₹',
+      amount: input.amount,
+      status: 'active',
+      paymentProvider: input.paymentProvider,
+      razorpayOrderId: input.razorpayOrderId ?? null,
+      razorpayPaymentId: input.razorpayPaymentId ?? null,
+      startedAt: now,
+      expiresAt,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await cols.billingSubscriptions.insertOne(record);
+
+    return {
+      subscription: this.serializeSubscription(record),
+      plan: this.serializePlan(input.plan),
+      message: `Activated ${input.plan.name} (${input.billingCycle === 'one_time' ? 'Lifetime' : input.billingCycle}).`,
     };
   }
 
@@ -256,7 +372,7 @@ export class BillingService {
     await this.ensureSeeded();
     const cols = this.database.collections;
 
-    const [user, activeSub, memberships, domainsCount, serversCount] = await Promise.all([
+    const [user, rawActiveSub, memberships, domainsCount, serversCount] = await Promise.all([
       cols.users.findOne({ id: userId }),
       cols.billingSubscriptions.findOne(
         { userId, status: 'active' },
@@ -267,14 +383,33 @@ export class BillingService {
       cols.servers.countDocuments({ userId }),
     ]);
 
-    const currentPlan = activeSub
-      ? await cols.billingPlans.findOne({ id: activeSub.planId })
+    let validActiveSub = rawActiveSub;
+    if (
+      validActiveSub &&
+      validActiveSub.expiresAt &&
+      new Date(validActiveSub.expiresAt).getTime() <= Date.now()
+    ) {
+      await cols.billingSubscriptions.updateOne(
+        { id: validActiveSub.id },
+        { $set: { status: 'expired', updatedAt: new Date() } },
+      );
+      validActiveSub = null;
+    }
+
+    const currentPlan = validActiveSub
+      ? await cols.billingPlans.findOne({ id: validActiveSub.planId })
       : null;
+
+    const razorpayKeyId = process.env.RAZORPAY_KEY_ID?.trim() || null;
+    const razorpaySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || null;
 
     return {
       billingEmail: user?.email ?? '',
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
-      activeSubscription: activeSub ? this.serializeSubscription(activeSub) : null,
+      razorpayConfigured: Boolean(razorpayKeyId && razorpaySecret),
+      razorpayKeyId,
+      hasActivePlan: Boolean(validActiveSub),
+      activeSubscription: validActiveSub ? this.serializeSubscription(validActiveSub) : null,
       activePlan: currentPlan ? this.serializePlan(currentPlan) : null,
       usage: {
         domainsCount,
@@ -286,71 +421,366 @@ export class BillingService {
 
   async subscribeToPlan(userId: string, input: SubscribePlanRequest) {
     await this.ensureSeeded();
-    const cols = this.database.collections;
+    const { plan, amount } = await this.resolvePlanAndAmount(input.planId, input.billingCycle);
+    return this.activateSubscriptionRecord({
+      userId,
+      plan,
+      billingCycle: input.billingCycle,
+      amount,
+      paymentProvider: 'manual',
+    });
+  }
 
-    const plan = await cols.billingPlans.findOne({ id: input.planId });
-    if (!plan || !plan.isActive) {
-      throw new NotFoundException('Selected billing plan is unavailable.');
-    }
-
-    let amount: number | null | undefined;
-    if (plan.planType === 'one_time') {
-      if (input.billingCycle !== 'one_time') {
-        throw new BadRequestException('One-time plans must use the one_time billing cycle.');
-      }
-      amount = plan.oneTimePrice;
-    } else {
-      if (input.billingCycle === 'monthly') {
-        amount = plan.monthlyPrice;
-      } else if (input.billingCycle === 'yearly') {
-        amount = plan.yearlyPrice;
-      } else {
-        throw new BadRequestException('Subscription plans require monthly or yearly billingCycle.');
-      }
-    }
-
-    if (typeof amount !== 'number' || Number.isNaN(amount) || amount < 0) {
-      throw new BadRequestException('Price is not configured for the selected billing cycle.');
-    }
-
-    const user = await cols.users.findOne({ id: userId });
-    const now = new Date();
-    const expiresAt =
-      input.billingCycle === 'monthly'
-        ? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-        : input.billingCycle === 'yearly'
-          ? new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
-          : null;
-
-    await cols.billingSubscriptions.updateMany(
-      { userId, status: 'active' },
-      { $set: { status: 'cancelled', updatedAt: now } },
+  async createRazorpayOrder(
+    userId: string,
+    input: CreateRazorpayOrderRequest,
+  ): Promise<RazorpayOrderResponse> {
+    await this.ensureSeeded();
+    const { keyId, keySecret } = this.getRazorpayCredentials();
+    const { plan, amount, currency } = await this.resolvePlanAndAmount(
+      input.planId,
+      input.billingCycle,
     );
+    const cols = this.database.collections;
+    const user = await cols.users.findOne({ id: userId });
 
-    const record: BillingSubscriptionRecord = {
+    const amountPaise = Math.max(100, Math.round(amount * 100));
+    const receipt = `dp_${Date.now()}_${userId.slice(0, 6)}`;
+    const authToken = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+    const rpResponse = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${authToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        amount: amountPaise,
+        currency,
+        receipt,
+        notes: {
+          userId,
+          planId: plan.id,
+          planName: plan.name,
+          billingCycle: input.billingCycle,
+        },
+      }),
+    });
+
+    const rpBody = (await rpResponse.json().catch(() => ({}))) as {
+      id?: string;
+      error?: { description?: string; reason?: string };
+    };
+
+    if (!rpResponse.ok || !rpBody.id) {
+      throw new BadRequestException(
+        rpBody?.error?.description ||
+          rpBody?.error?.reason ||
+          'Unable to create Razorpay payment order. Please try again.',
+      );
+    }
+
+    const now = new Date();
+    const checkoutToken = randomUUID();
+    const orderRecord: BillingOrderRecord = {
       id: randomUUID(),
       userId,
-      userEmail: user?.email ?? '',
-      userName: user?.displayName || user?.email?.split('@')[0] || 'User',
       planId: plan.id,
       planName: plan.name,
       billingCycle: input.billingCycle,
       currencySymbol: plan.currencySymbol || '₹',
+      currency,
       amount,
-      status: 'active',
-      startedAt: now,
-      expiresAt,
+      amountPaise,
+      razorpayOrderId: rpBody.id,
+      razorpayPaymentId: null,
+      checkoutToken,
+      status: 'created',
       createdAt: now,
       updatedAt: now,
     };
 
-    await cols.billingSubscriptions.insertOne(record);
+    await cols.billingOrders.insertOne(orderRecord);
 
     return {
-      subscription: this.serializeSubscription(record),
-      plan: this.serializePlan(plan),
-      message: `Activated ${plan.name} (${input.billingCycle === 'one_time' ? 'Lifetime' : input.billingCycle}).`,
+      orderId: rpBody.id,
+      keyId,
+      amount: amountPaise,
+      currency,
+      planId: plan.id,
+      planName: plan.name,
+      billingCycle: input.billingCycle,
+      checkoutToken,
+      prefill: {
+        name: user?.displayName || user?.email?.split('@')[0] || 'DomainExpert User',
+        email: user?.email || '',
+      },
     };
+  }
+
+  async verifyRazorpayPayment(
+    input: VerifyRazorpayPaymentRequest,
+    expectedUserId?: string,
+  ) {
+    await this.ensureSeeded();
+    const { keySecret } = this.getRazorpayCredentials();
+    const cols = this.database.collections;
+
+    const order = await cols.billingOrders.findOne({
+      razorpayOrderId: input.razorpay_order_id,
+    });
+    if (!order) {
+      throw new NotFoundException('Payment order not found.');
+    }
+    if (expectedUserId && order.userId !== expectedUserId) {
+      throw new BadRequestException('Payment order does not belong to the signed-in user.');
+    }
+
+    const expectedHex = createHmac('sha256', keySecret)
+      .update(`${input.razorpay_order_id}|${input.razorpay_payment_id}`)
+      .digest('hex');
+
+    const expectedBuf = Buffer.from(expectedHex, 'utf8');
+    const providedBuf = Buffer.from(input.razorpay_signature.trim(), 'utf8');
+    const isSignatureValid =
+      expectedBuf.length === providedBuf.length &&
+      timingSafeEqual(expectedBuf, providedBuf);
+
+    if (!isSignatureValid) {
+      await cols.billingOrders.updateOne(
+        { id: order.id },
+        { $set: { status: 'failed', updatedAt: new Date() } },
+      );
+      throw new BadRequestException('Invalid Razorpay payment signature.');
+    }
+
+    if (order.status === 'paid') {
+      const existingSub = await cols.billingSubscriptions.findOne({
+        userId: order.userId,
+        razorpayOrderId: order.razorpayOrderId,
+      });
+      const plan = await cols.billingPlans.findOne({ id: order.planId });
+      if (existingSub && plan) {
+        return {
+          verified: true,
+          subscription: this.serializeSubscription(existingSub),
+          plan: this.serializePlan(plan),
+          message: `Activated ${plan.name}.`,
+        };
+      }
+    }
+
+    await cols.billingOrders.updateOne(
+      { id: order.id },
+      {
+        $set: {
+          status: 'paid',
+          razorpayPaymentId: input.razorpay_payment_id,
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    const plan = await cols.billingPlans.findOne({ id: order.planId });
+    if (!plan) {
+      throw new NotFoundException('Associated billing plan no longer exists.');
+    }
+
+    const activation = await this.activateSubscriptionRecord({
+      userId: order.userId,
+      plan,
+      billingCycle: order.billingCycle,
+      amount: order.amount,
+      paymentProvider: 'razorpay',
+      razorpayOrderId: order.razorpayOrderId,
+      razorpayPaymentId: input.razorpay_payment_id,
+    });
+
+    return {
+      verified: true,
+      ...activation,
+    };
+  }
+
+  async verifyRazorpayBrowserCallback(
+    orderId: string,
+    checkoutToken: string,
+    input: VerifyRazorpayPaymentRequest,
+  ) {
+    const { billingOrders } = this.database.collections;
+    const order = await billingOrders.findOne({
+      razorpayOrderId: orderId,
+      checkoutToken,
+    });
+    if (!order) {
+      throw new BadRequestException('Invalid or expired Razorpay checkout session.');
+    }
+    return this.verifyRazorpayPayment(input, order.userId);
+  }
+
+  async getRazorpayOrderStatus(userId: string, orderId: string) {
+    const { billingOrders } = this.database.collections;
+    const order = await billingOrders.findOne({
+      userId,
+      razorpayOrderId: orderId,
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found.');
+    }
+    return {
+      orderId: order.razorpayOrderId,
+      status: order.status,
+      paymentId: order.razorpayPaymentId ?? null,
+      hasActivePlan: order.status === 'paid',
+    };
+  }
+
+  async renderMobileRazorpayCheckoutHtml(
+    orderId: string,
+    checkoutToken: string,
+    redirectUrl?: string,
+  ): Promise<string> {
+    await this.ensureSeeded();
+    const { keyId } = this.getRazorpayCredentials();
+    const cols = this.database.collections;
+    const order = await cols.billingOrders.findOne({
+      razorpayOrderId: orderId,
+      checkoutToken,
+    });
+    if (!order) {
+      throw new NotFoundException('Checkout session expired or invalid.');
+    }
+
+    const user = await cols.users.findOne({ id: order.userId });
+    const safeRedirect =
+      redirectUrl &&
+      /^(domainpulse|exp|exps|https?):\/\//i.test(redirectUrl.trim())
+        ? redirectUrl.trim()
+        : '';
+
+    const cycleLabel =
+      order.billingCycle === 'one_time'
+        ? 'Lifetime'
+        : order.billingCycle === 'yearly'
+          ? 'Yearly'
+          : 'Monthly';
+
+    const payloadJson = JSON.stringify({
+      keyId,
+      orderId: order.razorpayOrderId,
+      checkoutToken: order.checkoutToken,
+      amount: order.amountPaise,
+      currency: order.currency,
+      planName: `${order.planName} (${cycleLabel})`,
+      prefillName: user?.displayName || 'DomainExpert User',
+      prefillEmail: user?.email || '',
+      redirectUrl: safeRedirect,
+      alreadyPaid: order.status === 'paid',
+    }).replace(/<\/script/gi, '<\\/script');
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>DomainExpert Payment</title>
+  <style>
+    body{margin:0;min-height:100vh;background:#13141B;color:#F5F6FA;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;}
+    .card{max-width:420px;width:100%;background:#1A1C26;border:1px solid #292C3A;border-radius:20px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.45);}
+    h1{font-size:20px;margin:0 0 8px;font-weight:700;}
+    p{font-size:14px;color:#959CB0;margin:0 0 22px;line-height:1.5;}
+    .btn{display:inline-block;width:100%;border:0;border-radius:999px;padding:14px 18px;font-size:15px;font-weight:700;background:#F3F4F6;color:#11131A;cursor:pointer;}
+    .btn-secondary{margin-top:10px;background:transparent;color:#959CB0;border:1px solid #292C3A;}
+    .status{margin-top:14px;font-size:13px;color:#34d399;font-weight:600;}
+    .error{color:#fca5a5;}
+  </style>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">DomainExpert Checkout</h1>
+    <p id="subtitle">Launching secure Razorpay payment for <strong id="planLabel">your plan</strong>...</p>
+    <button id="payBtn" class="btn" type="button">Pay with Razorpay</button>
+    <button id="cancelBtn" class="btn btn-secondary" type="button">Cancel &amp; Return</button>
+    <div id="statusMsg" class="status"></div>
+  </div>
+  <script>
+    const cfg = ${payloadJson};
+    const statusEl = document.getElementById('statusMsg');
+    document.getElementById('planLabel').textContent = cfg.planName;
+    function goBack(status, extra) {
+      if (!cfg.redirectUrl) return;
+      const sep = cfg.redirectUrl.indexOf('?') >= 0 ? '&' : '?';
+      window.location.href = cfg.redirectUrl + sep + 'status=' + encodeURIComponent(status) + '&orderId=' + encodeURIComponent(cfg.orderId) + (extra || '');
+    }
+    async function verifyAndFinish(rzpResp) {
+      statusEl.className = 'status';
+      statusEl.textContent = 'Verifying payment signature...';
+      try {
+        const res = await fetch('/api/v1/billing/razorpay/complete-browser', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            checkoutToken: cfg.checkoutToken,
+            razorpay_order_id: rzpResp.razorpay_order_id,
+            razorpay_payment_id: rzpResp.razorpay_payment_id,
+            razorpay_signature: rzpResp.razorpay_signature
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.verified) {
+          statusEl.className = 'status error';
+          statusEl.textContent = data.message || data.detail || 'Payment verification failed.';
+          return;
+        }
+        statusEl.textContent = 'Payment successful! Unlocking all features...';
+        setTimeout(() => goBack('success'), 600);
+      } catch (e) {
+        statusEl.className = 'status error';
+        statusEl.textContent = 'Network error while verifying payment.';
+      }
+    }
+    function launchRazorpay() {
+      if (cfg.alreadyPaid) {
+        statusEl.textContent = 'Payment already completed!';
+        goBack('success');
+        return;
+      }
+      if (typeof Razorpay !== 'function') {
+        statusEl.className = 'status error';
+        statusEl.textContent = 'Razorpay script failed to load. Check internet connection.';
+        return;
+      }
+      const rzp = new Razorpay({
+        key: cfg.keyId,
+        amount: cfg.amount,
+        currency: cfg.currency,
+        name: 'DomainExpert',
+        description: cfg.planName,
+        order_id: cfg.orderId,
+        prefill: { name: cfg.prefillName, email: cfg.prefillEmail },
+        theme: { color: '#2563EB' },
+        handler: function (resp) { void verifyAndFinish(resp); },
+        modal: {
+          ondismiss: function () {
+            statusEl.className = 'status';
+            statusEl.textContent = 'Checkout closed.';
+          }
+        }
+      });
+      rzp.on('payment.failed', function (resp) {
+        statusEl.className = 'status error';
+        statusEl.textContent = (resp && resp.error && resp.error.description) || 'Payment failed.';
+      });
+      rzp.open();
+    }
+    document.getElementById('payBtn').addEventListener('click', launchRazorpay);
+    document.getElementById('cancelBtn').addEventListener('click', () => goBack('cancelled'));
+    window.addEventListener('load', () => { setTimeout(launchRazorpay, 250); });
+  </script>
+</body>
+</html>`;
   }
 
   async restorePurchase(userId: string) {

@@ -46,6 +46,8 @@ import {
   searchGooglePlayDevelopers,
 } from '../services/playStoreService';
 import { deleteUserItem, STORAGE_KEYS } from '../services/storage';
+import { useMobileBillingAccess } from '../services/billing';
+import { PlanUpgradeGate } from '../components/PlanUpgradeGate';
 import { useTheme } from '../store/theme-context';
 import type {
   GooglePlayDeveloperSearchResult,
@@ -150,6 +152,7 @@ export default function GooglePlayConsoleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const { hasActivePlan } = useMobileBillingAccess();
   const params = useLocalSearchParams<{ section?: string; dev?: string }>();
 
   // Top Section Switcher: 'search' | 'console'
@@ -673,13 +676,16 @@ export default function GooglePlayConsoleScreen() {
                 )}
 
                 {/* Apps Cards List */}
-                {!isLoadingDevApps && filteredDevApps.length > 0 && (
-                  <View style={styles.appsListSection}>
-                    <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>
-                      PUBLISHED APPLICATIONS ({filteredDevApps.length})
-                    </Text>
+                {!isLoadingDevApps && filteredDevApps.length > 0 && (() => {
+                  const FREE_COUNT = 2;
+                  const visibleDevApps = hasActivePlan
+                    ? filteredDevApps
+                    : filteredDevApps.slice(0, FREE_COUNT);
+                  const gatedDevApps = hasActivePlan
+                    ? []
+                    : filteredDevApps.slice(FREE_COUNT);
 
-                    {filteredDevApps.map((app) => {
+                  const renderDevAppCard = (app: PlayStoreAppDetail) => {
                       const isTracked = trackedPackageIds.has(app.packageId);
                       return (
                         <Card key={app.id} elevated style={[styles.appItemCard, { borderColor: colors.border }]}>
@@ -787,9 +793,38 @@ export default function GooglePlayConsoleScreen() {
                           </View>
                         </Card>
                       );
-                    })}
-                  </View>
-                )}
+                  };
+
+                  return (
+                    <View style={styles.appsListSection}>
+                      <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>
+                        PUBLISHED APPLICATIONS ({filteredDevApps.length})
+                      </Text>
+
+                      {visibleDevApps.map(renderDevAppCard)}
+
+                      {!hasActivePlan && (
+                        <PlanUpgradeGate
+                          locked
+                          compact
+                          title={
+                            gatedDevApps.length > 0
+                              ? `Unlock ${gatedDevApps.length} More Play Store Apps`
+                              : 'Upgrade Plan for Full Play Store Insights'
+                          }
+                          description="Free preview shows 2 apps. Upgrade your plan to view all published developer apps, store metrics, and unlimited tracking."
+                          highlights={['All Developer Apps', 'Full Ratings & Package IDs', 'One-Tap Tracking']}
+                        >
+                          <View style={{ gap: 10 }}>
+                            {(gatedDevApps.length > 0 ? gatedDevApps : filteredDevApps).map(
+                              renderDevAppCard,
+                            )}
+                          </View>
+                        </PlanUpgradeGate>
+                      )}
+                    </View>
+                  );
+                })()}
               </View>
             ) : (
               /* VIEW A: DEVELOPER SEARCH BAR & MATCHING RESULTS */
@@ -1225,8 +1260,11 @@ export default function GooglePlayConsoleScreen() {
                       title="No Console Apps"
                       description="No authorized applications returned from Google Play Console API for this developer account."
                     />
-                  ) : (
-                    consoleApps.map((a) => (
+                  ) : (() => {
+                    const FREE_COUNT = 2;
+                    const visibleConsole = hasActivePlan ? consoleApps : consoleApps.slice(0, FREE_COUNT);
+                    const gatedConsole = hasActivePlan ? [] : consoleApps.slice(FREE_COUNT);
+                    const renderConsoleCard = (a: GooglePlayApp) => (
                       <Card key={a.packageName} elevated style={[styles.appItemCard, { borderColor: colors.border }]}>
                         <Text style={[styles.appTitle, { color: colors.text }]}>{a.appName || a.packageName}</Text>
                         <Text style={[styles.appPackageId, { color: colors.textMuted }]}>{a.packageName}</Text>
@@ -1234,8 +1272,33 @@ export default function GooglePlayConsoleScreen() {
                           <Badge label="Active" variant="success" />
                         </View>
                       </Card>
-                    ))
-                  )}
+                    );
+
+                    return (
+                      <View>
+                        {visibleConsole.map(renderConsoleCard)}
+                        {!hasActivePlan && (
+                          <PlanUpgradeGate
+                            locked
+                            compact
+                            title={
+                              gatedConsole.length > 0
+                                ? `Unlock ${gatedConsole.length} More Console Apps`
+                                : 'Upgrade Plan for Full Play Console Access'
+                            }
+                            description="Free preview shows 2 console apps. Upgrade your plan to view every managed app & release status."
+                            highlights={['All Managed Apps', 'Full Release Tracks', 'Instant Sync']}
+                          >
+                            <View style={{ gap: 10 }}>
+                              {(gatedConsole.length > 0 ? gatedConsole : consoleApps).map(
+                                renderConsoleCard,
+                              )}
+                            </View>
+                          </PlanUpgradeGate>
+                        )}
+                      </View>
+                    );
+                  })()}
                 </View>
               </View>
             )}

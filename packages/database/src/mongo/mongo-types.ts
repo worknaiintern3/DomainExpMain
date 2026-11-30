@@ -52,6 +52,7 @@ export interface MongoCollections {
   billingPlans: Collection<schema.BillingPlan>;
   billingConfig: Collection<schema.BillingPaywallConfig>;
   billingSubscriptions: Collection<schema.BillingSubscriptionRecord>;
+  billingOrders: Collection<schema.BillingOrderRecord>;
 }
 
 export function getMongoCollections(db: Db): MongoCollections {
@@ -175,6 +176,9 @@ export function getMongoCollections(db: Db): MongoCollections {
     ),
     billingSubscriptions: db.collection<schema.BillingSubscriptionRecord>(
       MONGO_COLLECTIONS.BILLING_SUBSCRIPTIONS,
+    ),
+    billingOrders: db.collection<schema.BillingOrderRecord>(
+      MONGO_COLLECTIONS.BILLING_ORDERS,
     ),
   };
 }

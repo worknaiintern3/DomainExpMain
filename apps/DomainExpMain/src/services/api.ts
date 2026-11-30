@@ -404,12 +404,17 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       }
     }
 
+    const effectiveUrl = getEffectiveApiUrl();
+    const isLocal = isPrivateOrLocalUrl(effectiveUrl);
+
     throw new ApiError(
       isAbort ? 408 : 503,
       isAbort ? 'Timeout' : 'Network Error',
       isAbort
         ? 'Request timed out. Please check your network connection.'
-        : `Unable to connect to DomainExpert API server (${getEffectiveApiUrl()}). Ensure both devices are on the same Wi-Fi and API server is running on port 4000.`,
+        : isLocal
+          ? `Unable to connect to DomainExpert API server (${effectiveUrl}). Ensure both devices are on the same Wi-Fi and API server is running on port 4000.`
+          : `Unable to connect to DomainExpert API server (${effectiveUrl}). Please check your internet connection and try again.`,
     );
   }
 }

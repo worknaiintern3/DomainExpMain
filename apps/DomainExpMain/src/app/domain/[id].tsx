@@ -34,6 +34,8 @@ import {
 } from '../../services/liveDomainLookup';
 import { openWebsiteInBrowser } from '../../services/websites';
 import { fetchApplicationsList } from '../../services/applications';
+import { useMobileBillingAccess } from '../../services/billing';
+import { PlanUpgradeGate } from '../../components/PlanUpgradeGate';
 import { DomainLogoImage } from '../../components/ui/DomainLogoImage';
 import type { DomainItem, ApplicationItem, ProviderAccount, ServerItem } from '../../types';
 
@@ -390,6 +392,7 @@ export default function DomainDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const { hasActivePlan } = useMobileBillingAccess();
 
   const [domain, setDomain] = useState<DomainItem | null>(null);
   const [matchedApp, setMatchedApp] = useState<ApplicationItem | null>(null);
@@ -1255,6 +1258,13 @@ export default function DomainDetailsScreen() {
           </View>
         </View>
 
+        {/* Gated Detailed Sections */}
+        <PlanUpgradeGate
+          locked={!hasActivePlan}
+          title="Upgrade Plan to See Full Domain Details"
+          description="You're viewing basic domain highlights. Upgrade your plan to unlock infrastructure links, WHOIS dates, registrar, registrant contacts, nameservers, DNS records, and SSL intelligence."
+          highlights={['Live WHOIS & Dates', 'DNS & Nameservers', 'SSL & Infra Links']}
+        >
         {/* 3. INFRASTRUCTURE & ACCOUNTS CARD */}
         <View
           style={[
@@ -2029,6 +2039,7 @@ export default function DomainDetailsScreen() {
             Premium — pull the latest registrar & expiry data
           </Text>
         </View>
+        </PlanUpgradeGate>
       </ScrollView>
 
       {/* FULL-SCREEN EDIT DOMAIN MODAL */}

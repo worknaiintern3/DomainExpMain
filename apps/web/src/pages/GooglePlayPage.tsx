@@ -23,7 +23,9 @@ import {
 } from '@/api/google-play';
 import { Button } from '@/components/common/Button';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
 import { useAuth, writeGoogleOAuthIntent } from '@/auth/AuthContext';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 import { syncGooglePlayApps } from '@/features/google-play/sync-apps';
 
 type StatusState = 'loading' | 'ready' | 'error';
@@ -58,6 +60,7 @@ export const GooglePlayPage: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const { hasActivePlan } = useBillingAccess();
 
   const [connection, setConnection] = useState<GooglePlayStatusResponse | null>(null);
   const [statusState, setStatusState] = useState<StatusState>('loading');
@@ -434,16 +437,11 @@ export const GooglePlayPage: React.FC = () => {
                 </p>
               )}
 
-              {apps.length > 0 && (
-                <>
-                <div className="mt-unit-sm flex flex-wrap items-center justify-between gap-unit-sm rounded-lg border border-primary/20 bg-primary/5 p-unit-sm">
-                  <p className="text-caption-xs text-secondary">Keep this workspace&apos;s mobile app inventory in sync with Play Console.</p>
-                  <Button disabled={pendingAction !== null} iconLeading="sync" onClick={() => void handleSync()} size="sm" variant="primary">
-                    {pendingAction === 'sync' ? 'Syncing…' : 'Sync apps to inventory'}
-                  </Button>
-                </div>
-                <ul className="mt-unit-sm flex max-h-64 flex-col gap-unit-2xs overflow-y-auto pr-1">
-                  {apps.map((app) => (
+              {apps.length > 0 && (() => {
+                const FREE_PREVIEW_COUNT = 2;
+                const visibleApps = hasActivePlan ? apps : apps.slice(0, FREE_PREVIEW_COUNT);
+                const gatedApps = hasActivePlan ? [] : apps.slice(FREE_PREVIEW_COUNT);
+                const renderConsoleAppRow = (app: GooglePlayApp) => (
                     <li
                       className="flex items-start gap-unit-sm rounded-lg border border-outline-variant/30 bg-surface-container-low p-unit-sm"
                       key={app.packageName}
@@ -469,10 +467,56 @@ export const GooglePlayPage: React.FC = () => {
                         <span className="material-symbols-outlined text-[13px]">open_in_new</span>
                       </a>
                     </li>
-                  ))}
+                );
+
+                return (
+                <>
+                <div className="mt-unit-sm flex flex-wrap items-center justify-between gap-unit-sm rounded-lg border border-primary/20 bg-primary/5 p-unit-sm">
+                  <p className="text-caption-xs text-secondary">Keep this workspace&apos;s mobile app inventory in sync with Play Console.</p>
+                  <Button disabled={pendingAction !== null} iconLeading="sync" onClick={() => void handleSync()} size="sm" variant="primary">
+                    {pendingAction === 'sync' ? 'Syncing…' : 'Sync apps to inventory'}
+                  </Button>
+                </div>
+                <ul className="mt-unit-sm flex flex-col gap-unit-2xs">
+                  {visibleApps.map(renderConsoleAppRow)}
                 </ul>
+                {!hasActivePlan && (
+                  <div className="mt-unit-sm">
+                    <PlanUpgradeGate
+                      locked
+                      compact
+                      title={
+                        gatedApps.length > 0
+                          ? `Unlock ${gatedApps.length} More Play Console Apps`
+                          : 'Upgrade Plan for Full Play Console Sync'
+                      }
+                      description="Previewing your first apps. Upgrade your plan to view all Play Console apps and sync full release insights."
+                      highlights={['All Console Apps', 'Full Release Details', 'Inventory Sync']}
+                    >
+                      <ul className="flex flex-col gap-unit-2xs">
+                        {gatedApps.length > 0 ? (
+                          gatedApps.map(renderConsoleAppRow)
+                        ) : (
+                          [1, 2].map((slot) => (
+                            <li
+                              key={slot}
+                              className="flex items-center gap-unit-sm rounded-lg border border-outline-variant/30 bg-surface-container-low p-unit-sm"
+                            >
+                              <div className="h-5 w-5 rounded bg-surface-container-high" />
+                              <div className="flex-1 space-y-1.5">
+                                <div className="h-3.5 w-32 rounded bg-surface-container-high" />
+                                <div className="h-2.5 w-44 rounded bg-surface-container" />
+                              </div>
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    </PlanUpgradeGate>
+                  </div>
+                )}
                 </>
-              )}
+                );
+              })()}
             </div>
           )}
 

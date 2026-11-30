@@ -1,7 +1,7 @@
 export type PlatformRole = 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT' | 'USER';
 export type UserStatus = 'active' | 'suspended';
 export type UserType = 'web' | 'mobile' | 'both';
-export type UserPlan = 'Free' | 'Pro' | 'Enterprise';
+export type UserPlan = 'Free' | 'Starter' | 'Pro' | 'Business' | 'Lifetime' | 'Enterprise' | (string & {});
 
 export interface WebDomainItem {
   id: string;
@@ -106,6 +106,43 @@ export interface UserAuditItem {
   createdAt: string;
 }
 
+export interface UserBillingSubscriptionItem {
+  id: string;
+  planId: string;
+  planName: string;
+  billingCycle: 'monthly' | 'yearly' | 'one_time' | string;
+  currencySymbol: string;
+  amount: number;
+  status: 'active' | 'cancelled' | 'expired' | string;
+  paymentProvider?: 'razorpay' | 'manual' | string;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
+  startedAt: string;
+  expiresAt?: string | null;
+}
+
+export interface UserBillingOrderItem {
+  id: string;
+  planId: string;
+  planName: string;
+  billingCycle: 'monthly' | 'yearly' | 'one_time' | string;
+  currencySymbol: string;
+  currency: string;
+  amount: number;
+  razorpayOrderId: string;
+  razorpayPaymentId?: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserBillingDetails {
+  hasActivePlan: boolean;
+  activeSubscription: UserBillingSubscriptionItem | null;
+  subscriptions?: UserBillingSubscriptionItem[];
+  orders?: UserBillingOrderItem[];
+}
+
 export interface PlatformUser {
   id: string;
   email: string;
@@ -117,6 +154,7 @@ export interface PlatformUser {
   personalWorkspaceId: string;
   type: UserType;
   plan: UserPlan;
+  billing?: UserBillingDetails;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;

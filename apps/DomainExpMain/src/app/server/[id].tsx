@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Radius, Spacing, Typography } from '../../constants/theme';
 import { useTheme } from '../../store/theme-context';
 import { fetchServersList, deleteServer, fetchServerTelemetry, calculateDynamicTelemetry, fetchLiveHostingerMetrics, probeServerLivePing } from '../../services/servers';
+import { useMobileBillingAccess } from '../../services/billing';
+import { PlanUpgradeGate } from '../../components/PlanUpgradeGate';
 import type { ServerItem } from '../../types';
 
 const PROVIDER_LOGOS: Record<string, any> = {
@@ -32,6 +34,7 @@ export default function ServerDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const { hasActivePlan } = useMobileBillingAccess();
 
   const [server, setServer] = useState<ServerItem | null>(null);
   const [activeTab, setActiveTab] = useState<'Overview' | 'Monitoring' | 'Applications'>('Overview');
@@ -333,6 +336,12 @@ export default function ServerDetailsScreen() {
           </View>
         </View>
 
+        <PlanUpgradeGate
+          locked={!hasActivePlan}
+          title="Upgrade Plan to See Full Server Telemetry"
+          description="You're viewing basic server identity. Upgrade your plan to unlock hardware specs, CPU/RAM/Disk gauges, live monitoring metrics, processes, and mapped apps."
+          highlights={['CPU, RAM & Disk Gauges', 'Network & Processes', 'Mapped Domains & Apps']}
+        >
         {/* Tab Selector */}
         <View style={[styles.tabBarContainer, { backgroundColor: isDark ? '#111827' : '#ffffff', borderColor: isDark ? '#1f2937' : '#e2e8f0' }]}>
           {(['Overview', 'Monitoring', 'Applications'] as const).map((tab) => {
@@ -586,6 +595,7 @@ export default function ServerDetailsScreen() {
             </View>
           </View>
         )}
+        </PlanUpgradeGate>
       </ScrollView>
 
       {/* Modern Action Sheet Modal */}

@@ -182,6 +182,7 @@ export {
 } from './support';
 export {
   type BillingCycle,
+  type BillingOrderRecord,
   type BillingPaywallConfig,
   type BillingPlan,
   type BillingPlanType,

@@ -43,8 +43,29 @@ export interface BillingSubscriptionRecord {
   currencySymbol: string;
   amount: number;
   status: 'active' | 'cancelled' | 'expired';
+  paymentProvider?: 'razorpay' | 'manual';
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
   startedAt: Date;
   expiresAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BillingOrderRecord {
+  id: string;
+  userId: string;
+  planId: string;
+  planName: string;
+  billingCycle: BillingCycle;
+  currencySymbol: string;
+  currency: string;
+  amount: number;
+  amountPaise: number;
+  razorpayOrderId: string;
+  razorpayPaymentId?: string | null;
+  checkoutToken: string;
+  status: 'created' | 'paid' | 'failed';
   createdAt: Date;
   updatedAt: Date;
 }

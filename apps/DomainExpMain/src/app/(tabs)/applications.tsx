@@ -47,6 +47,8 @@ import {
   isWebsiteItem,
 } from '../../services/websites';
 import { getDomainLogoUrl } from '../../services/liveDomainLookup';
+import { useMobileBillingAccess } from '../../services/billing';
+import { PlanUpgradeGate } from '../../components/PlanUpgradeGate';
 import type { ApplicationItem, WebsiteItem } from '../../types';
 
 function formatAppUpdatedDate(dateStr?: string, appKey?: string): string {
@@ -599,6 +601,7 @@ export default function ApplicationsScreen() {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
+  const { hasActivePlan } = useMobileBillingAccess();
   const { width: screenWidth, height: windowHeight } = useWindowDimensions();
   const isSmall = screenWidth < 380;
   const isTablet = screenWidth >= 768;
@@ -1755,8 +1758,12 @@ export default function ApplicationsScreen() {
                 <Text style={styles.primaryActionBtnText}>+ Add Application</Text>
               </TouchableOpacity>
             </View>
-          ) : (
-            filteredApps.map((app) => {
+          ) : (() => {
+            const FREE_APP_COUNT = 2;
+            const visibleApps = hasActivePlan ? filteredApps : filteredApps.slice(0, FREE_APP_COUNT);
+            const gatedApps = hasActivePlan ? [] : filteredApps.slice(FREE_APP_COUNT);
+
+            const renderAppRow = (app: ApplicationItem) => {
               const isRejected = app.status === 'error' || app.releaseTrack?.toLowerCase().includes('rejected');
               const isReview =
                 app.releaseTrack?.toLowerCase().includes('draft') ||
@@ -1860,8 +1867,31 @@ export default function ApplicationsScreen() {
                   </View>
                 </TouchableOpacity>
               );
-            })
-          )
+            };
+
+            return (
+              <View>
+                {visibleApps.map(renderAppRow)}
+                {!hasActivePlan && (
+                  <PlanUpgradeGate
+                    locked
+                    compact
+                    title={
+                      gatedApps.length > 0
+                        ? `Unlock ${gatedApps.length} More Play Store Apps`
+                        : 'Upgrade Plan for All Play Store Details'
+                    }
+                    description="Free preview displays 2 apps. Upgrade your plan to view all synced Play Store apps and full release insights."
+                    highlights={['All Play Store Apps', 'Release Tracks & Health', 'Full Console Sync']}
+                  >
+                    <View style={{ gap: 10 }}>
+                      {(gatedApps.length > 0 ? gatedApps : filteredApps).map(renderAppRow)}
+                    </View>
+                  </PlanUpgradeGate>
+                )}
+              </View>
+            );
+          })()
         ) : (
           /* =================================================================== */
           /* WEBSITES LIST (EXECUTIVE & PROFESSIONAL WITH OFFICIAL BRAND LOGOS)  */

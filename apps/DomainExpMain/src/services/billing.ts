@@ -1,4 +1,10 @@
-import { apiGet, apiPost } from './api';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+
+import { apiGet, apiPost, getEffectiveApiUrl } from './api';
+import { getActiveUserId } from './storage';
 
 export type BillingPlanType = 'subscription' | 'one_time';
 export type BillingCycle = 'monthly' | 'yearly' | 'one_time';
@@ -45,6 +51,9 @@ export interface BillingSubscriptionItem {
   currencySymbol: string;
   amount: number;
   status: 'active' | 'cancelled' | 'expired';
+  paymentProvider?: 'razorpay' | 'manual';
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
   startedAt: string;
   expiresAt?: string | null;
 }
@@ -57,6 +66,9 @@ export interface BillingPaywallResponse {
 export interface MyBillingStateResponse {
   billingEmail: string;
   stripeConfigured: boolean;
+  razorpayConfigured?: boolean;
+  razorpayKeyId?: string | null;
+  hasActivePlan?: boolean;
   activeSubscription: BillingSubscriptionItem | null;
   activePlan: BillingPlan | null;
   usage: {
@@ -66,12 +78,210 @@ export interface MyBillingStateResponse {
   };
 }
 
+export interface RazorpayOrderResponse {
+  orderId: string;
+  keyId: string;
+  amount: number;
+  currency: string;
+  planId: string;
+  planName: string;
+  billingCycle: BillingCycle;
+  checkoutToken: string;
+  prefill: {
+    name: string;
+    email: string;
+  };
+}
+
+type BillingListener = () => void;
+const listeners = new Set<BillingListener>();
+const cachedStateByUser = new Map<string, MyBillingStateResponse>();
+let lastActiveUserKey = 'default';
+
+export function subscribeBillingUpdates(listener: BillingListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function notifyBillingUpdated(): void {
+  cachedStateByUser.clear();
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore individual subscriber errors
+    }
+  }
+}
+
 export async function fetchBillingPlans(): Promise<BillingPaywallResponse> {
   return apiGet<BillingPaywallResponse>('/billing/plans');
 }
 
 export async function fetchMyBillingState(): Promise<MyBillingStateResponse> {
-  return apiGet<MyBillingStateResponse>('/billing/me');
+  const res = await apiGet<MyBillingStateResponse>('/billing/me');
+  const userKey = (await getActiveUserId()) || 'default';
+  lastActiveUserKey = userKey;
+  cachedStateByUser.set(userKey, res);
+  return res;
+}
+
+export async function createRazorpayOrder(
+  planId: string,
+  billingCycle: BillingCycle,
+): Promise<RazorpayOrderResponse> {
+  return apiPost<RazorpayOrderResponse>('/billing/razorpay/order', {
+    planId,
+    billingCycle,
+  });
+}
+
+export async function verifyRazorpayPayment(payload: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<{
+  verified: boolean;
+  subscription: BillingSubscriptionItem;
+  plan: BillingPlan;
+  message: string;
+}> {
+  const res = await apiPost<any>('/billing/razorpay/verify', payload);
+  notifyBillingUpdated();
+  return res;
+}
+
+export async function getRazorpayOrderStatus(orderId: string): Promise<{
+  orderId: string;
+  status: 'created' | 'paid' | 'failed';
+  paymentId: string | null;
+  hasActivePlan: boolean;
+}> {
+  return apiGet(`/billing/razorpay/order-status/${encodeURIComponent(orderId)}`);
+}
+
+export async function startMobileRazorpayCheckout(
+  order: RazorpayOrderResponse,
+): Promise<{
+  paid: boolean;
+  cancelled?: boolean;
+  message: string;
+}> {
+  const apiBase = getEffectiveApiUrl();
+  const redirectUrl = Linking.createURL('billing-callback');
+  const checkoutPageUrl =
+    `${apiBase}/billing/razorpay/checkout-page` +
+    `?orderId=${encodeURIComponent(order.orderId)}` +
+    `&token=${encodeURIComponent(order.checkoutToken)}` +
+    `&redirectUrl=${encodeURIComponent(redirectUrl)}`;
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const scriptId = 'razorpay-checkout-js';
+    await new Promise<void>((resolve, reject) => {
+      if ((window as any).Razorpay) {
+        resolve();
+        return;
+      }
+      const existing = document.getElementById(scriptId) as HTMLScriptElement | null;
+      if (existing) {
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Failed to load Razorpay')), {
+          once: true,
+        });
+        return;
+      }
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Failed to load Razorpay Checkout script.'));
+      document.head.appendChild(script);
+    });
+
+    const RazorpayCtor = (window as any).Razorpay;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const rzp = new RazorpayCtor({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: 'DomainExpert',
+        description: `${order.planName} Plan`,
+        order_id: order.orderId,
+        prefill: order.prefill,
+        theme: { color: '#2563EB' },
+        handler: async (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          if (settled) return;
+          settled = true;
+          try {
+            const verified = await verifyRazorpayPayment(resp);
+            resolve({
+              paid: true,
+              message: verified.message || `Activated ${order.planName}.`,
+            });
+          } catch (err: any) {
+            reject(err);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            if (settled) return;
+            settled = true;
+            resolve({
+              paid: false,
+              cancelled: true,
+              message: 'Payment checkout was closed.',
+            });
+          },
+        },
+      });
+      rzp.on('payment.failed', (failure: any) => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(failure?.error?.description || 'Razorpay payment failed.'));
+      });
+      rzp.open();
+    });
+  }
+
+  const authResult = await WebBrowser.openAuthSessionAsync(
+    checkoutPageUrl,
+    redirectUrl,
+  );
+
+  // Always check authoritative backend order status once browser closes
+  const statusCheck = await getRazorpayOrderStatus(order.orderId).catch(() => null);
+  if (statusCheck?.hasActivePlan || statusCheck?.status === 'paid') {
+    notifyBillingUpdated();
+    return {
+      paid: true,
+      message: `Payment verified! ${order.planName} plan is now active.`,
+    };
+  }
+
+  if (
+    authResult.type === 'cancel' ||
+    authResult.type === 'dismiss' ||
+    (authResult.type === 'success' && authResult.url?.includes('status=cancelled'))
+  ) {
+    return {
+      paid: false,
+      cancelled: true,
+      message: 'Payment checkout was cancelled.',
+    };
+  }
+
+  return {
+    paid: false,
+    message: 'Payment was not completed. Please try again.',
+  };
 }
 
 export async function subscribeToBillingPlan(
@@ -82,7 +292,9 @@ export async function subscribeToBillingPlan(
   plan: BillingPlan;
   message: string;
 }> {
-  return apiPost('/billing/subscribe', { planId, billingCycle });
+  const res = await apiPost<any>('/billing/subscribe', { planId, billingCycle });
+  notifyBillingUpdated();
+  return res;
 }
 
 export async function restoreBillingPurchases(): Promise<{
@@ -90,6 +302,58 @@ export async function restoreBillingPurchases(): Promise<{
   subscription: BillingSubscriptionItem | null;
   message: string;
 }> {
-  return apiPost('/billing/restore', {});
+  const res = await apiPost<{
+    restored: boolean;
+    subscription: BillingSubscriptionItem | null;
+    message: string;
+  }>('/billing/restore', {});
+  if (res.restored) {
+    notifyBillingUpdated();
+  }
+  return res;
 }
 
+export function useMobileBillingAccess() {
+  const [billingState, setBillingState] = useState<MyBillingStateResponse | null>(
+    () => cachedStateByUser.get(lastActiveUserKey) ?? null,
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => !cachedStateByUser.has(lastActiveUserKey),
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      const currentUserKey = (await getActiveUserId()) || 'default';
+      if (currentUserKey !== lastActiveUserKey) {
+        lastActiveUserKey = currentUserKey;
+        setBillingState(cachedStateByUser.get(currentUserKey) ?? null);
+      }
+      const next = await fetchMyBillingState();
+      setBillingState(next);
+    } catch {
+      // Preserve last known state cleanly
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return subscribeBillingUpdates(() => {
+      void refresh();
+    });
+  }, [refresh]);
+
+  const hasActivePlan = Boolean(
+    billingState?.hasActivePlan ||
+      (billingState?.activeSubscription &&
+        billingState.activeSubscription.status === 'active'),
+  );
+
+  return {
+    billingState,
+    hasActivePlan,
+    loading,
+    refreshBillingAccess: refresh,
+  };
+}
