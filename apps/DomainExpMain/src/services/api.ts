@@ -59,6 +59,12 @@ export async function setCustomApiUrl(url: string | null): Promise<void> {
   }
 }
 
+export async function resetToLiveApiUrl(): Promise<void> {
+  verifiedLocalApiUrl = null;
+  customApiUrl = API_CONFIG.PRODUCTION_API_URL;
+  await deleteItem(STORAGE_KEYS.API_URL);
+}
+
 function decodeBase64(input: string): string {
   if (typeof atob === 'function') {
     return atob(input);

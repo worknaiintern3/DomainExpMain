@@ -60,6 +60,9 @@ export const BillingPaywallConfigSchema = z.object({
   disclaimerText: z.string(),
   termsUrl: z.string().nullable().optional(),
   privacyUrl: z.string().nullable().optional(),
+  razorpayKeyId: z.string().nullable().optional(),
+  razorpaySecretConfigured: z.boolean().optional(),
+  razorpaySource: z.enum(['env', 'database', 'none']).optional(),
   updatedAt: z.string(),
 });
 export type BillingPaywallConfigDto = z.infer<
@@ -74,6 +77,8 @@ export const UpdateBillingPaywallConfigRequestSchema = z.object({
   disclaimerText: z.string().trim().max(1000).optional(),
   termsUrl: z.string().trim().max(500).nullable().optional(),
   privacyUrl: z.string().trim().max(500).nullable().optional(),
+  razorpayKeyId: z.string().trim().max(120).nullable().optional(),
+  razorpayKeySecret: z.string().trim().max(240).nullable().optional(),
 });
 export type UpdateBillingPaywallConfigRequest = z.infer<
   typeof UpdateBillingPaywallConfigRequestSchema

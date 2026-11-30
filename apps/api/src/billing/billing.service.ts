@@ -4,7 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  ServiceUnavailableException,
+  Optional,
 } from '@nestjs/common';
 import type {
   BillingCycleDto,
@@ -27,17 +27,24 @@ import type {
 } from '@domainpulse/database';
 
 import { DatabaseService } from '../database/database.service';
+import { GooglePlayCryptoService } from '../google-play/google-play-crypto.service';
 
 const DEFAULT_CONFIG_ID = 'default';
 
 @Injectable()
 export class BillingService {
   private seedPromise: Promise<void> | null = null;
+  private readonly crypto: GooglePlayCryptoService;
 
   constructor(
     @Inject(DatabaseService)
     private readonly database: DatabaseService,
-  ) {}
+    @Optional()
+    @Inject(GooglePlayCryptoService)
+    cryptoService?: GooglePlayCryptoService,
+  ) {
+    this.crypto = cryptoService ?? new GooglePlayCryptoService();
+  }
 
   private async ensureSeeded(): Promise<void> {
     if (!this.seedPromise) {
@@ -189,7 +196,48 @@ export class BillingService {
     };
   }
 
+  private resolveOptionalRazorpayCredentialsSync(cfg?: BillingPaywallConfig | null): {
+    keyId: string | null;
+    keySecret: string | null;
+    source: 'env' | 'database' | 'none';
+  } {
+    const envKeyId = process.env.RAZORPAY_KEY_ID?.trim() || null;
+    const envSecret = process.env.RAZORPAY_KEY_SECRET?.trim() || null;
+    if (envKeyId && envSecret) {
+      return { keyId: envKeyId, keySecret: envSecret, source: 'env' };
+    }
+
+    const dbKeyId = cfg?.razorpayKeyId?.trim() || null;
+    let dbSecret: string | null = null;
+    if (cfg?.razorpayKeySecretEncrypted) {
+      try {
+        dbSecret = this.crypto.decrypt(cfg.razorpayKeySecretEncrypted).trim() || null;
+      } catch {
+        dbSecret = null;
+      }
+    }
+
+    if (dbKeyId && dbSecret) {
+      return { keyId: dbKeyId, keySecret: dbSecret, source: 'database' };
+    }
+
+    return {
+      keyId: envKeyId || dbKeyId,
+      keySecret: null,
+      source: 'none',
+    };
+  }
+
+  private async resolveOptionalRazorpayCredentials(cfg?: BillingPaywallConfig | null) {
+    const resolvedCfg =
+      cfg !== undefined
+        ? cfg
+        : await this.database.collections.billingConfig.findOne({ id: DEFAULT_CONFIG_ID });
+    return this.resolveOptionalRazorpayCredentialsSync(resolvedCfg);
+  }
+
   private serializeConfig(cfg: BillingPaywallConfig): BillingPaywallConfigDto {
+    const rp = this.resolveOptionalRazorpayCredentialsSync(cfg);
     return {
       id: cfg.id,
       heading: cfg.heading,
@@ -199,6 +247,9 @@ export class BillingService {
       disclaimerText: cfg.disclaimerText,
       termsUrl: cfg.termsUrl ?? null,
       privacyUrl: cfg.privacyUrl ?? null,
+      razorpayKeyId: rp.keyId,
+      razorpaySecretConfigured: Boolean(rp.keySecret),
+      razorpaySource: rp.source,
       updatedAt: new Date(cfg.updatedAt).toISOString(),
     };
   }
@@ -225,15 +276,14 @@ export class BillingService {
     };
   }
 
-  private getRazorpayCredentials(): { keyId: string; keySecret: string } {
-    const keyId = process.env.RAZORPAY_KEY_ID?.trim();
-    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
-    if (!keyId || !keySecret) {
-      throw new ServiceUnavailableException(
-        'Razorpay payment gateway is not configured on the API server.',
+  private async getRazorpayCredentials(): Promise<{ keyId: string; keySecret: string }> {
+    const resolved = await this.resolveOptionalRazorpayCredentials();
+    if (!resolved.keyId || !resolved.keySecret) {
+      throw new BadRequestException(
+        'Razorpay payment gateway is not configured on the API server yet. Add RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in server environment or Admin Panel -> Subscription & Billing.',
       );
     }
-    return { keyId, keySecret };
+    return { keyId: resolved.keyId, keySecret: resolved.keySecret };
   }
 
   private currencyCodeForSymbol(symbol?: string | null): string {
@@ -400,14 +450,13 @@ export class BillingService {
       ? await cols.billingPlans.findOne({ id: validActiveSub.planId })
       : null;
 
-    const razorpayKeyId = process.env.RAZORPAY_KEY_ID?.trim() || null;
-    const razorpaySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || null;
+    const rp = await this.resolveOptionalRazorpayCredentials();
 
     return {
       billingEmail: user?.email ?? '',
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
-      razorpayConfigured: Boolean(razorpayKeyId && razorpaySecret),
-      razorpayKeyId,
+      razorpayConfigured: Boolean(rp.keyId && rp.keySecret),
+      razorpayKeyId: rp.keyId,
       hasActivePlan: Boolean(validActiveSub),
       activeSubscription: validActiveSub ? this.serializeSubscription(validActiveSub) : null,
       activePlan: currentPlan ? this.serializePlan(currentPlan) : null,
@@ -436,7 +485,7 @@ export class BillingService {
     input: CreateRazorpayOrderRequest,
   ): Promise<RazorpayOrderResponse> {
     await this.ensureSeeded();
-    const { keyId, keySecret } = this.getRazorpayCredentials();
+    const { keyId, keySecret } = await this.getRazorpayCredentials();
     const { plan, amount, currency } = await this.resolvePlanAndAmount(
       input.planId,
       input.billingCycle,
@@ -448,25 +497,32 @@ export class BillingService {
     const receipt = `dp_${Date.now()}_${userId.slice(0, 6)}`;
     const authToken = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
 
-    const rpResponse = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authToken}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency,
-        receipt,
-        notes: {
-          userId,
-          planId: plan.id,
-          planName: plan.name,
-          billingCycle: input.billingCycle,
+    let rpResponse: Response;
+    try {
+      rpResponse = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
         },
-      }),
-    });
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency,
+          receipt,
+          notes: {
+            userId,
+            planId: plan.id,
+            planName: plan.name,
+            billingCycle: input.billingCycle,
+          },
+        }),
+      });
+    } catch {
+      throw new BadRequestException(
+        'Unable to reach Razorpay payment gateway from the API server. Please try again.',
+      );
+    }
 
     const rpBody = (await rpResponse.json().catch(() => ({}))) as {
       id?: string;
@@ -524,7 +580,7 @@ export class BillingService {
     expectedUserId?: string,
   ) {
     await this.ensureSeeded();
-    const { keySecret } = this.getRazorpayCredentials();
+    const { keySecret } = await this.getRazorpayCredentials();
     const cols = this.database.collections;
 
     const order = await cols.billingOrders.findOne({
@@ -642,7 +698,7 @@ export class BillingService {
     redirectUrl?: string,
   ): Promise<string> {
     await this.ensureSeeded();
-    const { keyId } = this.getRazorpayCredentials();
+    const { keyId } = await this.getRazorpayCredentials();
     const cols = this.database.collections;
     const order = await cols.billingOrders.findOne({
       razorpayOrderId: orderId,
@@ -834,6 +890,18 @@ export class BillingService {
     const existing = await billingConfig.findOne({ id: DEFAULT_CONFIG_ID });
     const now = new Date();
 
+    const trimmedKeyId =
+      input.razorpayKeyId !== undefined
+        ? input.razorpayKeyId?.trim() || null
+        : (existing?.razorpayKeyId ?? null);
+
+    let nextEncryptedSecret = existing?.razorpayKeySecretEncrypted ?? null;
+    if (input.razorpayKeySecret === null) {
+      nextEncryptedSecret = null;
+    } else if (typeof input.razorpayKeySecret === 'string' && input.razorpayKeySecret.trim()) {
+      nextEncryptedSecret = this.crypto.encrypt(input.razorpayKeySecret.trim());
+    }
+
     const updated: BillingPaywallConfig = {
       id: DEFAULT_CONFIG_ID,
       heading: input.heading ?? existing?.heading ?? 'Choose your plan',
@@ -849,6 +917,8 @@ export class BillingService {
         'Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period.',
       termsUrl: input.termsUrl !== undefined ? input.termsUrl : (existing?.termsUrl ?? null),
       privacyUrl: input.privacyUrl !== undefined ? input.privacyUrl : (existing?.privacyUrl ?? null),
+      razorpayKeyId: trimmedKeyId,
+      razorpayKeySecretEncrypted: nextEncryptedSecret,
       updatedAt: now,
     };
 

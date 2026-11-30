@@ -17,6 +17,6 @@ import { GooglePlayService } from './google-play.service';
     GooglePlayClientService,
     GooglePlayService,
   ],
-  exports: [GooglePlayService],
+  exports: [GooglePlayService, GooglePlayCryptoService],
 })
 export class GooglePlayModule {}

@@ -79,7 +79,8 @@ export const BillingPage: React.FC = () => {
       });
     } catch (err: any) {
       setError(
-        err?.message ||
+        err?.detail ||
+          err?.message ||
           'Unable to connect to DomainExpert API server. Please ensure the API is running.',
       );
     } finally {
@@ -167,7 +168,7 @@ export const BillingPage: React.FC = () => {
     } catch (err: any) {
       setNotice({
         type: 'error',
-        text: err?.message || 'Unable to verify existing purchases.',
+        text: err?.detail || err?.message || 'Unable to verify existing purchases.',
       });
     } finally {
       setRestoring(false);
@@ -369,6 +370,15 @@ export const BillingPage: React.FC = () => {
               ) : null}
             </>
           )}
+
+          {billingState && billingState.razorpayConfigured === false ? (
+            <div className="mt-5 rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200 leading-relaxed">
+              Razorpay payment gateway is not configured on the live API server yet. Add your{' '}
+              <code className="font-mono">RAZORPAY_KEY_ID</code> and{' '}
+              <code className="font-mono">RAZORPAY_KEY_SECRET</code> in the server environment or{' '}
+              <strong>Admin Panel → Subscription &amp; Billing</strong>.
+            </div>
+          ) : null}
 
           {/* Continue Pill CTA */}
           <button

@@ -79,7 +79,7 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
         return defaultPlan?.id ?? '';
       });
     } catch (err: any) {
-      setError(err?.message || 'Unable to load subscription plans.');
+      setError(err?.detail || err?.message || 'Unable to load subscription plans.');
     } finally {
       setLoading(false);
     }
@@ -319,6 +319,14 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
             ) : null}
           </>
         )}
+
+        {billingState && billingState.razorpayConfigured === false ? (
+          <div className="mt-4 rounded-xl bg-amber-500/15 border border-amber-500/35 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+            Razorpay payment gateway is not configured on the live API server yet. Add your{' '}
+            <code className="font-mono">RAZORPAY_KEY_ID</code> &amp;{' '}
+            <code className="font-mono">RAZORPAY_KEY_SECRET</code> in server env or Admin Panel → Subscription &amp; Billing.
+          </div>
+        ) : null}
 
         {error ? (
           <div className="mt-4 rounded-xl bg-red-500/15 border border-red-500/35 px-3.5 py-2.5 text-xs text-red-300">

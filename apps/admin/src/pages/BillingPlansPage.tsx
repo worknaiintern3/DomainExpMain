@@ -94,6 +94,8 @@ export const BillingPlansPage: React.FC = () => {
     disclaimerText: '',
     termsUrl: '',
     privacyUrl: '',
+    razorpayKeyId: '',
+    razorpayKeySecret: '',
   });
 
   const showToast = (msg: string) => {
@@ -122,6 +124,8 @@ export const BillingPlansPage: React.FC = () => {
         disclaimerText: overview.config.disclaimerText,
         termsUrl: overview.config.termsUrl ?? '',
         privacyUrl: overview.config.privacyUrl ?? '',
+        razorpayKeyId: overview.config.razorpayKeyId ?? '',
+        razorpayKeySecret: '',
       });
 
       const activePlans = overview.plans.filter((p) => p.isActive);
@@ -287,9 +291,18 @@ export const BillingPlansPage: React.FC = () => {
         disclaimerText: paywallForm.disclaimerText.trim(),
         termsUrl: paywallForm.termsUrl.trim() || null,
         privacyUrl: paywallForm.privacyUrl.trim() || null,
+        razorpayKeyId: paywallForm.razorpayKeyId.trim() || null,
+        ...(paywallForm.razorpayKeySecret.trim()
+          ? { razorpayKeySecret: paywallForm.razorpayKeySecret.trim() }
+          : {}),
       });
       setConfig(updated);
-      showToast('Paywall copy & settings updated.');
+      setPaywallForm((prev) => ({
+        ...prev,
+        razorpayKeyId: updated.razorpayKeyId ?? prev.razorpayKeyId,
+        razorpayKeySecret: '',
+      }));
+      showToast('Paywall copy & Razorpay settings updated.');
     } catch (err: any) {
       setError(err?.message || 'Failed to save paywall settings.');
     } finally {
@@ -844,6 +857,68 @@ export const BillingPlansPage: React.FC = () => {
               className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
               required
             />
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Razorpay Payment Gateway
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Fallback gateway credentials stored encrypted in MongoDB when not supplied via server environment variables.
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  config?.razorpaySecretConfigured && config?.razorpayKeyId
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {config?.razorpaySource === 'env'
+                  ? 'Active via Server Env'
+                  : config?.razorpaySource === 'database'
+                    ? 'Active via Admin Config'
+                    : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Razorpay Key ID
+                </label>
+                <input
+                  type="text"
+                  value={paywallForm.razorpayKeyId}
+                  onChange={(e) =>
+                    setPaywallForm({ ...paywallForm, razorpayKeyId: e.target.value })
+                  }
+                  placeholder="rzp_test_... or rzp_live_..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Razorpay Key Secret
+                </label>
+                <input
+                  type="password"
+                  value={paywallForm.razorpayKeySecret}
+                  onChange={(e) =>
+                    setPaywallForm({ ...paywallForm, razorpayKeySecret: e.target.value })
+                  }
+                  placeholder={
+                    config?.razorpaySecretConfigured
+                      ? 'Saved securely (leave blank to keep)'
+                      : 'Enter Razorpay key secret'
+                  }
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="pt-2">

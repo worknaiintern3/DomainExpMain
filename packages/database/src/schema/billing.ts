@@ -29,6 +29,8 @@ export interface BillingPaywallConfig {
   disclaimerText: string;
   termsUrl?: string | null;
   privacyUrl?: string | null;
+  razorpayKeyId?: string | null;
+  razorpayKeySecretEncrypted?: string | null;
   updatedAt: Date;
 }
 

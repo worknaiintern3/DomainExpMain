@@ -22,6 +22,7 @@ import {
   restoreBillingPurchases,
   startMobileRazorpayCheckout,
 } from '../services/billing';
+import { resetToLiveApiUrl } from '../services/api';
 
 interface BillingPaywallViewProps {
   onClose: () => void;
@@ -67,6 +68,7 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
 
   const [billingCycleTab, setBillingCycleTab] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
 
   const loadPaywallData = useCallback(async () => {
     setLoading(true);
@@ -83,6 +85,10 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
 
       const activePlans = (paywallRes.plans || []).filter((p) => p.isActive);
       setPlans(activePlans);
+
+      if (typeof myRes?.razorpayConfigured === 'boolean') {
+        setRazorpayConfigured(myRes.razorpayConfigured);
+      }
 
       if (myRes?.activeSubscription) {
         setActiveSub(myRes.activeSubscription);
@@ -359,9 +365,20 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
         ) : loadError ? (
           <View style={paywallStyles.errorBox}>
             <Text style={paywallStyles.errorText}>{loadError}</Text>
-            <TouchableOpacity onPress={() => void loadPaywallData()} style={paywallStyles.retryBtn}>
-              <Text style={paywallStyles.retryBtnText}>Try Again</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <TouchableOpacity onPress={() => void loadPaywallData()} style={paywallStyles.retryBtn}>
+                <Text style={paywallStyles.retryBtnText}>Try Again</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  await resetToLiveApiUrl();
+                  void loadPaywallData();
+                }}
+                style={[paywallStyles.retryBtn, { backgroundColor: '#2563EB' }]}
+              >
+                <Text style={paywallStyles.retryBtnText}>Use Live Server</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ) : (
           <>
@@ -384,6 +401,14 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
             ) : null}
           </>
         )}
+
+        {razorpayConfigured === false ? (
+          <View style={paywallStyles.warningBox}>
+            <Text style={paywallStyles.warningText}>
+              Razorpay payment gateway is not configured on this API server yet. Configure it in Admin Panel → Subscription & Billing or server env.
+            </Text>
+          </View>
+        ) : null}
 
         {/* Continue CTA Button */}
         <TouchableOpacity
@@ -532,6 +557,20 @@ const paywallStyles = StyleSheet.create({
   errorText: {
     color: '#FCA5A5',
     fontSize: 13,
+    textAlign: 'center',
+  },
+  warningBox: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  warningText: {
+    color: '#FCD34D',
+    fontSize: 12,
+    lineHeight: 17,
     textAlign: 'center',
   },
   retryBtn: {
