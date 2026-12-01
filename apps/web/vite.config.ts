@@ -21,10 +21,13 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       host: true,
       // Development only: forward same-origin /api calls to the selected backend.
-      // This avoids browser CORS requirements while the site runs on localhost.
+      // Defaults to the live backend so dev stays working even without a local API server on :4000.
       proxy: {
         '/api': {
-          target: env.VITE_API_PROXY_TARGET || process.env.VITE_API_TARGET || 'http://localhost:4000',
+          target:
+            env.VITE_API_PROXY_TARGET ||
+            process.env.VITE_API_TARGET ||
+            'https://app.domainexprt.com',
           changeOrigin: true,
           secure: false,
         },
@@ -33,6 +36,20 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (p: string) => p.replace(/^\/whoisfreaks-api/, ''),
           secure: true,
+        },
+      },
+    },
+    preview: {
+      port: 4173,
+      host: true,
+      proxy: {
+        '/api': {
+          target:
+            env.VITE_API_PROXY_TARGET ||
+            process.env.VITE_API_TARGET ||
+            'https://app.domainexprt.com',
+          changeOrigin: true,
+          secure: false,
         },
       },
     },
