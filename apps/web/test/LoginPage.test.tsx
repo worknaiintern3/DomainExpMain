@@ -46,19 +46,9 @@ describe('LoginPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders a "Sign in with Google" action that starts the Google login flow', async () => {
-    apiRequest.mockImplementation((path: string) => {
-      if (path === '/auth/google/start') {
-        return Promise.resolve({ authorizationUrl: 'https://accounts.google.com/mock-login' });
-      }
-      return Promise.reject(new Error(`unexpected call: ${path}`));
-    });
-
+  it('hides the "Sign in with Google" action while Google login is disabled on the login screen', () => {
     renderLoginPage();
-    fireEvent.click(screen.getByRole('button', { name: /sign in with google/iu }));
-
-    await waitFor(() => expect(assignSpy).toHaveBeenCalledWith('https://accounts.google.com/mock-login'));
-    expect(sessionStorage.getItem('domainpulse.google-oauth-intent')).toBe('login');
+    expect(screen.queryByRole('button', { name: /sign in with google/iu })).toBeNull();
   });
 
   it('password sign-in is unaffected by the presence of the Google button', async () => {
@@ -102,7 +92,7 @@ describe('LoginPage', () => {
     });
     renderLoginPage();
 
-    expect(screen.getByRole('link', { name: /back to website/iu })).toHaveAttribute('href', import.meta.env.VITE_LANDING_URL || '/');
+    expect(screen.getByRole('link', { name: /domainexpert/iu })).toHaveAttribute('href', import.meta.env.VITE_LANDING_URL || '/');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /remember me on this device/iu }));

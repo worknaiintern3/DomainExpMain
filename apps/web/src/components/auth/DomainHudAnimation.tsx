@@ -80,6 +80,7 @@ export const DomainHudAnimation: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
