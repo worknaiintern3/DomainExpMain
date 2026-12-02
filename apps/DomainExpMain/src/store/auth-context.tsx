@@ -3,6 +3,7 @@ import { getItem, STORAGE_KEYS, setActiveUserId } from '../services/storage';
 import { initApiClient, isJwtExpired, bootstrapMobileSession } from '../services/api';
 import {
   loginUser,
+  loginWithGoogle as loginWithGoogleService,
   registerUser,
   logoutUser,
   deleteUserAccount,
@@ -22,6 +23,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -83,6 +85,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const loginWithGoogle = async () => {
+    setIsLoading(true);
+    try {
+      const result = await loginWithGoogleService();
+      setUser(result.user);
+      registerForPushNotificationsAsync().catch(() => {});
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const register = async (payload: RegisterPayload) => {
     setIsLoading(true);
     try {
@@ -130,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: Boolean(user),
       isLoading,
       login,
+      loginWithGoogle,
       register,
       logout,
       deleteAccount,

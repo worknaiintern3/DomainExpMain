@@ -16,6 +16,7 @@ import { useTheme } from '../../store/theme-context';
 import { fetchServersList, deleteServer, fetchServerTelemetry, calculateDynamicTelemetry, fetchLiveHostingerMetrics, probeServerLivePing } from '../../services/servers';
 import { useMobileBillingAccess } from '../../services/billing';
 import { PlanUpgradeGate } from '../../components/PlanUpgradeGate';
+import { SummaryHighlightsGrid } from '../../components/ui/SummaryHighlightsGrid';
 import type { ServerItem } from '../../types';
 
 const PROVIDER_LOGOS: Record<string, any> = {
@@ -34,7 +35,7 @@ export default function ServerDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const { hasActivePlan } = useMobileBillingAccess();
+  const { canAccessServerDetails, freeTrial, freeTrialExpired } = useMobileBillingAccess();
 
   const [server, setServer] = useState<ServerItem | null>(null);
   const [activeTab, setActiveTab] = useState<'Overview' | 'Monitoring' | 'Applications'>('Overview');
@@ -302,44 +303,86 @@ export default function ServerDetailsScreen() {
           </View>
         </View>
 
-        {/* 4-KPI Grid Strip */}
-        <View style={styles.kpiGrid}>
-          {/* Card 1: Cloud Provider */}
-          <View style={[styles.kpiCard, { backgroundColor: isDark ? '#111827' : '#ffffff', borderColor: isDark ? '#1f2937' : '#e2e8f0' }]}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiTitle, { color: colors.textSecondary }]}>CLOUD PROVIDER</Text>
-              <Text style={{ color: '#0284c7', fontSize: 13 }}>☁️</Text>
-            </View>
-            <Text style={[styles.kpiMainValue, { color: colors.text }]}>{server.provider}</Text>
-            <Text style={[styles.kpiSubValue, { color: colors.textMuted }]}>WorknAi Infrastructure Main</Text>
-            <View style={[styles.kpiBadge, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#dcfce7' }]}>
-              <View style={[styles.smallDot, { backgroundColor: '#16a34a' }]} />
-              <Text style={[styles.kpiBadgeText, { color: '#16a34a' }]}>Provider Synced</Text>
-            </View>
-          </View>
+        {/* 4-Cell Identity Summary Strip (mirrors website above-the-gate preview) */}
+        {(() => {
+          const updatedValue = (() => {
+            if (!server.updatedAt) return server.os || 'Ubuntu 24.04 LTS';
+            const parsed = new Date(server.updatedAt);
+            if (!isNaN(parsed.getTime())) {
+              return parsed.toLocaleString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              });
+            }
+            return server.os || 'Stored metadata';
+          })();
+          const provenanceText = server.provenance
+            ? server.provenance.split('_').join(' ')
+            : 'PROVIDER SYNCED';
 
-          {/* Card 2: Network & Location */}
-          <View style={[styles.kpiCard, { backgroundColor: isDark ? '#111827' : '#ffffff', borderColor: isDark ? '#1f2937' : '#e2e8f0' }]}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiTitle, { color: colors.textSecondary }]}>NETWORK &amp; IP</Text>
-              <Text style={{ color: '#0284c7', fontSize: 13 }}>🌐</Text>
-            </View>
-            <TouchableOpacity style={styles.ipBadgeRow} onPress={handleCopyIp} activeOpacity={0.7}>
-              <View style={[styles.smallDot, { backgroundColor: '#10b981' }]} />
-              <Text style={[styles.ipBadgeText, { color: colors.text }]}>{server.ipAddress}</Text>
-              <Text style={{ fontSize: 11, color: '#0284c7' }}>📋</Text>
-            </TouchableOpacity>
-            <Text style={[styles.kpiSubValue, { color: colors.textMuted }]}>{server.region}</Text>
-            <View style={[styles.kpiBadge, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
-              <Text style={[styles.kpiBadgeText, { color: colors.textSecondary }]}>{server.os}</Text>
-            </View>
-          </View>
-        </View>
+          const serverSummaryCells = [
+            {
+              key: 'hostname',
+              icon: 'server-outline' as const,
+              label: 'HOSTNAME',
+              value: server.hostname || server.name,
+              supporting: 'Stored metadata',
+              onPress: undefined,
+            },
+            {
+              key: 'ip',
+              icon: 'git-network-outline' as const,
+              label: 'PRIMARY IP',
+              value: server.ipAddress || 'Unassigned',
+              supporting: server.os || 'Tap to copy IP',
+              showStatusDot: true,
+              onPress: handleCopyIp,
+            },
+            {
+              key: 'region',
+              icon: 'globe-outline' as const,
+              label: 'REGION',
+              value: server.region || 'Global / Cloud',
+              supporting: 'Stored metadata',
+              onPress: undefined,
+            },
+            {
+              key: 'kind',
+              icon: 'layers-outline' as const,
+              label: 'SERVER KIND',
+              value: server.serverKind || server.provider,
+              supporting: `${server.provider} • ${updatedValue} (${provenanceText})`,
+              onPress: undefined,
+            },
+          ];
+
+          return (
+            <SummaryHighlightsGrid
+              items={serverSummaryCells.map((cell) => ({
+                ...cell,
+                supportingColor: colors.textMuted,
+              }))}
+            />
+          );
+        })()}
 
         <PlanUpgradeGate
-          locked={!hasActivePlan}
-          title="Upgrade Plan to See Full Server Telemetry"
-          description="You're viewing basic server identity. Upgrade your plan to unlock hardware specs, CPU/RAM/Disk gauges, live monitoring metrics, processes, and mapped apps."
+          locked={!canAccessServerDetails(server.id)}
+          canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+          title={
+            freeTrialExpired
+              ? '7-Day Free Access Expired'
+              : 'Upgrade Plan to See Full Server Telemetry'
+          }
+          description={
+            freeTrialExpired
+              ? 'Your 7-day free access for up to 5 domains & 5 servers has ended. Renew your 7-day free access or upgrade your plan to unlock hardware specs, CPU/RAM/Disk gauges, live monitoring metrics, and mapped apps.'
+              : 'Free 7-day access covers up to 5 domains and 5 servers. Upgrade your plan to unlock hardware specs, CPU/RAM/Disk gauges, live monitoring metrics, processes, and mapped apps for all servers.'
+          }
           highlights={['CPU, RAM & Disk Gauges', 'Network & Processes', 'Mapped Domains & Apps']}
         >
         {/* Tab Selector */}

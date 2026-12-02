@@ -15,10 +15,12 @@ import {
   type BillingPaywallConfig,
   type BillingPlan,
   type BillingSubscriptionItem,
+  type FreeTrialState,
   createRazorpayOrder,
   fetchBillingPlans,
   fetchMyBillingState,
   notifyBillingUpdated,
+  renewFreeTrial,
   restoreBillingPurchases,
   startMobileRazorpayCheckout,
 } from '../services/billing';
@@ -65,6 +67,8 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
   const [config, setConfig] = useState<BillingPaywallConfig>(DEFAULT_CONFIG);
   const [plans, setPlans] = useState<BillingPlan[]>([]);
   const [activeSub, setActiveSub] = useState<BillingSubscriptionItem | null>(null);
+  const [freeTrial, setFreeTrial] = useState<FreeTrialState | null>(null);
+  const [renewingTrial, setRenewingTrial] = useState(false);
 
   const [billingCycleTab, setBillingCycleTab] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
@@ -93,6 +97,9 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
       if (myRes?.activeSubscription) {
         setActiveSub(myRes.activeSubscription);
         onSubscriptionChanged?.(myRes.activeSubscription);
+      }
+      if (myRes?.freeTrial) {
+        setFreeTrial(myRes.freeTrial);
       }
 
       setSelectedPlanId((prev) => {
@@ -313,6 +320,73 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
       >
         <Text style={paywallStyles.heading}>{config.heading}</Text>
         <Text style={paywallStyles.subtitle}>{config.subtitle}</Text>
+
+        {!activeSub && freeTrial ? (
+          <View
+            style={{
+              marginTop: 14,
+              borderRadius: 16,
+              padding: 14,
+              backgroundColor: freeTrial.active ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.14)',
+              borderWidth: 1,
+              borderColor: freeTrial.active ? 'rgba(16, 185, 129, 0.32)' : 'rgba(245, 158, 11, 0.38)',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: '800',
+                color: freeTrial.active ? '#6ee7b7' : '#fcd34d',
+                textTransform: 'uppercase',
+                letterSpacing: 0.4,
+              }}
+            >
+              {freeTrial.active
+                ? `7-Day Free Access Active · ${freeTrial.daysRemaining}d left`
+                : '7-Day Free Access Expired'}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 4, lineHeight: 18 }}>
+              {freeTrial.active
+                ? `All details are unlocked free for up to ${freeTrial.domainLimit} domains and ${freeTrial.serverLimit} servers.`
+                : `Renew your 7-day free access (5 domains & 5 servers) or choose a paid plan below.`}
+            </Text>
+            {freeTrial.canRenew ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={renewingTrial}
+                onPress={async () => {
+                  if (renewingTrial) return;
+                  setRenewingTrial(true);
+                  try {
+                    const next = await renewFreeTrial();
+                    if (next.freeTrial) setFreeTrial(next.freeTrial);
+                    onNotify(
+                      'Free Access Renewed',
+                      'Your 7-day free access for up to 5 domains and 5 servers is active again.',
+                      'success',
+                    );
+                  } catch (err: any) {
+                    onNotify('Renewal Failed', err?.message || 'Unable to renew free access.', 'error');
+                  } finally {
+                    setRenewingTrial(false);
+                  }
+                }}
+                style={{
+                  marginTop: 10,
+                  borderRadius: 999,
+                  paddingVertical: 9,
+                  paddingHorizontal: 14,
+                  backgroundColor: '#059669',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#ffffff', fontSize: 12.5, fontWeight: '800' }}>
+                  {renewingTrial ? 'Renewing...' : 'Renew 7-Day Free Access'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Monthly / Yearly Toggle */}
         <View style={paywallStyles.segmentedTrack}>

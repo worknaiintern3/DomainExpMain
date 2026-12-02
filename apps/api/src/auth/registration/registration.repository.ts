@@ -91,6 +91,7 @@ export class PostgresRegistrationRepository implements RegistrationStore {
               email: users.email,
               id: users.id,
               normalizedEmail: users.normalizedEmail,
+              platformRole: users.platformRole,
               updatedAt: users.updatedAt,
             });
 

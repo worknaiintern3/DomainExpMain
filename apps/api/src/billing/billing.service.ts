@@ -422,16 +422,84 @@ export class BillingService {
     await this.ensureSeeded();
     const cols = this.database.collections;
 
-    const [user, rawActiveSub, memberships, domainsCount, serversCount] = await Promise.all([
+    const [user, rawActiveSub, memberships] = await Promise.all([
       cols.users.findOne({ id: userId }),
       cols.billingSubscriptions.findOne(
         { userId, status: 'active' },
         { sort: { startedAt: -1 } },
       ),
       cols.workspaceMembers.find({ userId }).toArray(),
-      cols.domains.countDocuments({ userId }),
-      cols.servers.countDocuments({ userId }),
     ]);
+
+    const workspaceIds = memberships.map((m) => m.workspaceId).filter(Boolean);
+    const resourceScopeQuery = workspaceIds.length
+      ? { $or: [{ workspaceId: { $in: workspaceIds } }, { userId }] }
+      : { userId };
+
+    const [domainsCount, serversCount, freeDomainDocs, freeServerDocs] = await Promise.all([
+      cols.domains.countDocuments(resourceScopeQuery as any),
+      cols.servers.countDocuments(resourceScopeQuery as any),
+      cols.domains
+        .find(
+          { ...resourceScopeQuery, inventoryState: { $ne: 'ARCHIVED' } } as any,
+          { projection: { id: 1 }, sort: { createdAt: 1, id: 1 } },
+        )
+        .limit(5)
+        .toArray(),
+      cols.servers
+        .find(
+          { ...resourceScopeQuery, inventoryState: { $ne: 'ARCHIVED' } } as any,
+          { projection: { id: 1 }, sort: { createdAt: 1, id: 1 } },
+        )
+        .limit(5)
+        .toArray(),
+    ]);
+
+    const FREE_TRIAL_DAYS = 7;
+    const FREE_TRIAL_MS = FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000;
+    const nowDate = new Date();
+    const nowMs = nowDate.getTime();
+    const userAny = user as Record<string, any> | null;
+
+    let trialStartedAt = userAny?.freeTrialStartedAt
+      ? new Date(userAny.freeTrialStartedAt)
+      : userAny?.createdAt
+        ? new Date(userAny.createdAt)
+        : null;
+    let trialExpiresAt = userAny?.freeTrialExpiresAt ? new Date(userAny.freeTrialExpiresAt) : null;
+
+    if (
+      !trialStartedAt ||
+      Number.isNaN(trialStartedAt.getTime()) ||
+      !trialExpiresAt ||
+      Number.isNaN(trialExpiresAt.getTime())
+    ) {
+      trialStartedAt =
+        trialStartedAt && !Number.isNaN(trialStartedAt.getTime()) ? trialStartedAt : nowDate;
+      trialExpiresAt = new Date(trialStartedAt.getTime() + FREE_TRIAL_MS);
+      if (user) {
+        await cols.users.updateOne(
+          { id: userId },
+          {
+            $set: {
+              freeTrialStartedAt: trialStartedAt,
+              freeTrialExpiresAt: trialExpiresAt,
+              updatedAt: nowDate,
+            },
+          } as any,
+        );
+      }
+    }
+
+    const searchedDomains: string[] = Array.isArray(userAny?.freeTrialSearchedDomains)
+      ? userAny.freeTrialSearchedDomains.map((d: unknown) => String(d).toLowerCase())
+      : [];
+
+    const freeTrialActive = trialExpiresAt.getTime() > nowMs;
+    const freeTrialExpired = !freeTrialActive;
+    const daysRemaining = freeTrialActive
+      ? Math.max(1, Math.ceil((trialExpiresAt.getTime() - nowMs) / (24 * 60 * 60 * 1000)))
+      : 0;
 
     let validActiveSub = rawActiveSub;
     if (
@@ -460,12 +528,93 @@ export class BillingService {
       hasActivePlan: Boolean(validActiveSub),
       activeSubscription: validActiveSub ? this.serializeSubscription(validActiveSub) : null,
       activePlan: currentPlan ? this.serializePlan(currentPlan) : null,
+      freeTrial: {
+        active: freeTrialActive,
+        expired: freeTrialExpired,
+        startedAt: trialStartedAt.toISOString(),
+        expiresAt: trialExpiresAt.toISOString(),
+        daysRemaining,
+        domainLimit: 5,
+        serverLimit: 5,
+        freeDomainIds: freeDomainDocs.map((d: any) => String(d.id)),
+        freeServerIds: freeServerDocs.map((s: any) => String(s.id)),
+        searchedDomains,
+        canRenew: freeTrialExpired && !validActiveSub,
+      },
       usage: {
         domainsCount,
         serversCount,
         workspacesCount: memberships.length,
       },
     };
+  }
+
+  async renewFreeTrial(userId: string) {
+    await this.ensureSeeded();
+    const cols = this.database.collections;
+    const user = await cols.users.findOne({ id: userId });
+    if (!user) {
+      throw new NotFoundException('User not found.');
+    }
+
+    const userAny = user as Record<string, any>;
+    const nowDate = new Date();
+    const nowMs = nowDate.getTime();
+    const existingExpiresAt = userAny?.freeTrialExpiresAt
+      ? new Date(userAny.freeTrialExpiresAt)
+      : null;
+
+    if (
+      existingExpiresAt &&
+      !Number.isNaN(existingExpiresAt.getTime()) &&
+      existingExpiresAt.getTime() > nowMs
+    ) {
+      throw new BadRequestException(
+        'Your 7-day free access is still active. You can renew it after the 7-day period expires.',
+      );
+    }
+
+    const nextExpiresAt = new Date(nowMs + 7 * 24 * 60 * 60 * 1000);
+    await cols.users.updateOne(
+      { id: userId },
+      {
+        $set: {
+          freeTrialStartedAt: nowDate,
+          freeTrialExpiresAt: nextExpiresAt,
+          freeTrialRenewedAt: nowDate,
+          updatedAt: nowDate,
+        },
+      } as any,
+    );
+
+    return this.getUserBillingState(userId);
+  }
+
+  async recordFreeTrialDomainLookup(userId: string, domainName: string) {
+    const clean = domainName.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!clean) {
+      return this.getUserBillingState(userId);
+    }
+
+    const state = await this.getUserBillingState(userId);
+    if (
+      state.hasActivePlan ||
+      !state.freeTrial.active ||
+      state.freeTrial.searchedDomains.includes(clean) ||
+      state.freeTrial.searchedDomains.length >= state.freeTrial.domainLimit
+    ) {
+      return state;
+    }
+
+    await this.database.collections.users.updateOne(
+      { id: userId },
+      {
+        $addToSet: { freeTrialSearchedDomains: clean },
+        $set: { updatedAt: new Date() },
+      } as any,
+    );
+
+    return this.getUserBillingState(userId);
   }
 
   async subscribeToPlan(userId: string, input: SubscribePlanRequest) {

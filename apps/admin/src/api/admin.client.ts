@@ -29,12 +29,21 @@ import type {
 } from '../types/admin.types';
 
 const TOKEN_KEY = 'domainpulse_admin_token';
+const ROLE_KEY = 'domainpulse_admin_role';
+const EMAIL_KEY = 'domainpulse_admin_email';
 const API_PREFIX = '/api/v1/admin';
 export const ADMIN_SESSION_CHANGED_EVENT = 'domainpulse:admin-session-changed';
 
-function storeToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+function storeToken(token: string | null, role?: string | null, email?: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+    if (role) localStorage.setItem(ROLE_KEY, role);
+    if (email) localStorage.setItem(EMAIL_KEY, email);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(ROLE_KEY);
+    localStorage.removeItem(EMAIL_KEY);
+  }
   window.dispatchEvent(new Event(ADMIN_SESSION_CHANGED_EVENT));
 }
 
@@ -70,7 +79,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers["Content-Type"] = "application/json";
   }
 
-  if (token) {
+  const usedStoredToken = Boolean(token && !headers.Authorization && !headers.authorization);
+  if (usedStoredToken) {
     headers.Authorization = "Bearer " + token;
   }
 
@@ -92,7 +102,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     });
 
     // Ignore a stale response if another request has already signed in again.
-    if (response.status === 401 && localStorage.getItem(TOKEN_KEY) === token) {
+    if (response.status === 401 && usedStoredToken && localStorage.getItem(TOKEN_KEY) === token) {
       storeToken(null);
     }
 
@@ -140,8 +150,30 @@ export class AdminClient {
     return localStorage.getItem(TOKEN_KEY);
   }
 
-  setToken(token: string): void {
-    storeToken(token);
+  getRole(): string {
+    return localStorage.getItem(ROLE_KEY) || 'SUPER_ADMIN';
+  }
+
+  getAdminEmail(): string | null {
+    const stored = localStorage.getItem(EMAIL_KEY);
+    if (stored) return stored;
+
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    try {
+      const parts = token.split('.');
+      if (parts.length < 2) return null;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const payload = JSON.parse(atob(padded)) as { email?: string };
+      return payload.email || null;
+    } catch {
+      return null;
+    }
+  }
+
+  setToken(token: string, role?: string | null, email?: string | null): void {
+    storeToken(token, role, email);
   }
 
   clearToken(): void {
@@ -153,9 +185,35 @@ export class AdminClient {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (res?.accessToken) {
-      this.setToken(res.accessToken);
+    if (!res?.accessToken) {
+      throw new Error('Authentication failed. No access token was returned.');
     }
+
+    const reportedRole = typeof res.user?.platformRole === 'string'
+      ? res.user.platformRole.toUpperCase()
+      : null;
+
+    if (reportedRole && reportedRole !== 'ADMIN' && reportedRole !== 'SUPER_ADMIN') {
+      throw new Error(
+        `Forbidden: Requires platform role SUPER_ADMIN or ADMIN. "${res.user?.email || email}" currently has role "${reportedRole}".`,
+      );
+    }
+
+    try {
+      await request<PlatformStats>(`${API_PREFIX}/platform/stats`, {
+        headers: { Authorization: `Bearer ${res.accessToken}` },
+      });
+    } catch (err: any) {
+      const msg = err?.message || 'Forbidden: Requires platform role SUPER_ADMIN or ADMIN';
+      if (msg.includes('Requires platform role') || msg.includes('403')) {
+        throw new Error(
+          `Forbidden: Requires platform role SUPER_ADMIN or ADMIN. "${res.user?.email || email}" does not have administrator access.`,
+        );
+      }
+      throw err;
+    }
+
+    this.setToken(res.accessToken, reportedRole || 'ADMIN', res.user?.email || email);
     return res;
   }
 

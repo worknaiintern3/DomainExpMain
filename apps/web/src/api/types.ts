@@ -13,6 +13,7 @@ export interface PublicUser {
   displayName: string | null;
   email: string;
   id: string;
+  platformRole?: string;
   updatedAt: string;
 }
 

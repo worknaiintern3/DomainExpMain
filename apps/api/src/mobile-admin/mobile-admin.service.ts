@@ -583,6 +583,7 @@ export class MobileAdminService {
       sessions,
       whoisList,
       billingSubscriptions,
+      authIdentities,
     ] = await Promise.all([
       cols.users.find({}).toArray().catch(() => []),
       cols.workspaces.find({}).toArray().catch(() => []),
@@ -595,6 +596,7 @@ export class MobileAdminService {
       cols.sessions?.find({ revokedAt: null }).toArray().catch(() => []) || [],
       db.collection('whoisRecords').find({}).toArray().catch(() => []) || [],
       cols.billingSubscriptions?.find({}).sort({ startedAt: -1 }).toArray().catch(() => []) || [],
+      cols.oauthIdentities?.find({ provider: 'google' }).toArray().catch(() => []) || [],
     ]);
 
     const paMap = new Map<string, any>();
@@ -646,8 +648,18 @@ export class MobileAdminService {
       }
     }
 
+    const googleIdentityByUser = new Map<string, any>();
+    for (const ident of authIdentities) {
+      if (ident.userId && !googleIdentityByUser.has(ident.userId)) {
+        googleIdentityByUser.set(ident.userId, ident);
+      }
+    }
+
     let result = users.map((u: any) => {
       const activeSub = activeSubByUser.get(u.id) || null;
+      const googleIdent = googleIdentityByUser.get(u.id) || null;
+      const hasPassword = Boolean(u.passwordHash);
+      const authProvider = googleIdent && hasPassword ? 'both' : googleIdent ? 'google' : 'password';
       const wsIds = wsByUser.get(u.id) || [];
       const userDevices = deviceTokensByUser.get(u.id) || [];
       const userSessions = sessionsByUser.get(u.id) || [];
@@ -696,6 +708,8 @@ export class MobileAdminService {
         },
         createdAt: u.createdAt,
         updatedAt: u.updatedAt,
+        authProvider,
+        googleEmail: googleIdent?.providerEmail ?? null,
         lastLoginAt: userSessions[0]?.lastSeenAt || userSessions[0]?.createdAt || u.updatedAt || u.createdAt,
         webData: {
           domainsCount: userDomains.length,

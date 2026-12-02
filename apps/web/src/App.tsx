@@ -24,6 +24,7 @@ import { LoginPage } from './pages/LoginPage';
 import { MobileAdminPage } from './pages/MobileAdminPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PricingPage } from './pages/PricingPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ProviderDetailPage } from './pages/ProviderDetailPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -45,6 +46,7 @@ export const App: React.FC = () => (
             Connect-Google return, so it must never be redirected away by
             either wrapper. See GoogleCallbackPage's own comment. */}
         <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
 
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />

@@ -21,6 +21,7 @@ export class MongoIdentityRepository implements IdentityStore {
         id: user.id,
         email: user.email,
         displayName: user.displayName ?? null,
+        platformRole: user.platformRole || 'USER',
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       };

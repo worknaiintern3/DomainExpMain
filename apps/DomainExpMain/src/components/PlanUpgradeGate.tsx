@@ -12,8 +12,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../store/theme-context';
-import { notifyBillingUpdated, restoreBillingPurchases } from '../services/billing';
+import { notifyBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '../services/billing';
 import { BillingPaywallView } from './BillingPaywallView';
+import { StylishAlertModal, type StylishAlertState } from './StylishAlertModal';
 
 interface PlanUpgradeGateProps {
   locked: boolean;
@@ -21,6 +22,7 @@ interface PlanUpgradeGateProps {
   description?: string;
   highlights?: string[];
   compact?: boolean;
+  canRenewFreeTrial?: boolean;
   children: React.ReactNode;
 }
 
@@ -30,16 +32,41 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
   description = 'You are seeing a basic summary. Unlock complete live DNS, WHOIS, server metrics & full Play Store data.',
   highlights = ['Live WHOIS & DNS', 'Full Server Metrics', 'All Play Store Apps'],
   compact = false,
+  canRenewFreeTrial = false,
   children,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [renewing, setRenewing] = useState(false);
+  const [alertState, setAlertState] = useState<StylishAlertState | null>(null);
 
-  if (!locked) {
+  if (!locked && !alertState) {
     return <>{children}</>;
   }
+
+  const handleRenewFreeTrial = async () => {
+    if (renewing) return;
+    setRenewing(true);
+    try {
+      await renewFreeTrial();
+      setAlertState({
+        title: 'Free Access Renewed',
+        message: 'Your 7-day free access for up to 5 domains and 5 servers is active again.',
+        type: 'success',
+        badgeText: '7-DAY ACCESS ACTIVE',
+      });
+    } catch (err: any) {
+      setAlertState({
+        title: 'Renewal Failed',
+        message: err?.message || 'Could not renew 7-day free access.',
+        type: 'error',
+      });
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   const handleRestore = async () => {
     if (restoring) return;
@@ -48,19 +75,41 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
       const res = await restoreBillingPurchases();
       if (res.restored) {
         notifyBillingUpdated();
-        Alert.alert('Plan Restored', res.message);
+        setAlertState({
+          title: 'Plan Restored',
+          message: res.message,
+          type: 'success',
+          badgeText: 'PLAN ACTIVE',
+        });
       } else {
-        Alert.alert('No Active Plan Found', res.message);
+        setAlertState({
+          title: 'No Active Plan Found',
+          message: res.message,
+          type: 'info',
+        });
       }
     } catch (err: any) {
-      Alert.alert('Restore Failed', err?.message || 'Could not verify previous purchases.');
+      setAlertState({
+        title: 'Restore Failed',
+        message: err?.message || 'Could not verify previous purchases.',
+        type: 'error',
+      });
     } finally {
       setRestoring(false);
     }
   };
 
-  const handleNotify = (alertTitle: string, message: string) => {
-    Alert.alert(alertTitle, message);
+  const handleNotify = (
+    alertTitle: string,
+    message: string,
+    type: 'success' | 'error' | 'info' = 'info',
+  ) => {
+    setAlertState({
+      title: alertTitle,
+      message,
+      type,
+      badgeText: type === 'success' ? 'PAYMENT CONFIRMED' : undefined,
+    });
   };
 
   return (
@@ -138,6 +187,24 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
               </View>
             ) : null}
 
+            {canRenewFreeTrial ? (
+              <TouchableOpacity
+                style={[
+                  gateStyles.upgradeBtn,
+                  { backgroundColor: '#059669', shadowColor: '#059669', marginBottom: 10 },
+                  renewing && { opacity: 0.65 },
+                ]}
+                onPress={() => void handleRenewFreeTrial()}
+                disabled={renewing}
+                activeOpacity={0.88}
+              >
+                <Ionicons name="refresh-outline" size={17} color="#ffffff" />
+                <Text style={gateStyles.upgradeBtnText}>
+                  {renewing ? 'Renewing 7-Day Free Access...' : 'Renew 7-Day Free Access'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
             <TouchableOpacity
               style={gateStyles.upgradeBtn}
               onPress={() => setPaywallVisible(true)}
@@ -190,6 +257,8 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
           </View>
         </View>
       </Modal>
+
+      <StylishAlertModal alert={alertState} onClose={() => setAlertState(null)} />
     </>
   );
 };

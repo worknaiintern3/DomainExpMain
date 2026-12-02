@@ -23,7 +23,7 @@ implements OAuthTransactionStore {
         .values({
           codeVerifier: input.codeVerifier,
           expiresAt: input.expiresAt,
-          flow: input.flow,
+          flow: input.flow as any,
           linkingUserId: input.linkingUserId ?? null,
           nonce: input.nonce,
           provider: input.provider,

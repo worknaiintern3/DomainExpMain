@@ -27,7 +27,9 @@ export class MongoOAuthTransactionRepository implements OAuthTransactionStore {
         flow: input.flow,
         state: input.state,
         codeVerifier: input.codeVerifier,
-        redirectUri: null,
+        redirectUri: input.redirectUri ?? null,
+        callbackRedirectUri: input.callbackRedirectUri ?? null,
+        exchangePayload: input.exchangePayload ?? null,
         expiresAt: input.expiresAt,
         createdAt: now,
         // Optional extras for Mongo
@@ -67,6 +69,9 @@ export class MongoOAuthTransactionRepository implements OAuthTransactionStore {
         flow: (doc.flow as any) ?? 'login',
         linkingUserId: (doc as any).linkingUserId ?? null,
         nonce: (doc as any).nonce ?? '',
+        redirectUri: (doc as any).redirectUri ?? null,
+        callbackRedirectUri: (doc as any).callbackRedirectUri ?? null,
+        exchangePayload: (doc as any).exchangePayload ?? null,
       };
     } catch {
       throw new GoogleOAuthPersistenceError();

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { emitBillingUpdated, restoreBillingPurchases } from '@/api/billing';
+import { emitBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '@/api/billing';
 import { BillingPaywallModal } from './BillingPaywallModal';
 
 interface PlanUpgradeGateProps {
@@ -8,6 +8,7 @@ interface PlanUpgradeGateProps {
   description?: string;
   highlights?: string[];
   compact?: boolean;
+  canRenewFreeTrial?: boolean;
   children: React.ReactNode;
 }
 
@@ -17,15 +18,31 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
   description = 'You are previewing a summary view. Unlock complete live WHOIS, DNS records, server telemetry & full Play Store insights with an active plan.',
   highlights = ['Complete Live Details', 'Real-Time Probes & Records', 'All Play Store Apps'],
   compact = false,
+  canRenewFreeTrial = false,
   children,
 }) => {
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [renewing, setRenewing] = useState(false);
   const [restoreNote, setRestoreNote] = useState<string | null>(null);
 
   if (!locked) {
     return <>{children}</>;
   }
+
+  const handleRenewFreeTrial = async () => {
+    if (renewing) return;
+    setRenewing(true);
+    setRestoreNote(null);
+    try {
+      await renewFreeTrial();
+      emitBillingUpdated();
+    } catch (err: any) {
+      setRestoreNote(err?.detail || err?.message || 'Could not renew 7-day free access.');
+    } finally {
+      setRenewing(false);
+    }
+  };
 
   const handleRestore = async () => {
     if (restoring) return;
@@ -90,10 +107,22 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
               </div>
             ) : null}
 
+            {canRenewFreeTrial ? (
+              <button
+                type="button"
+                onClick={() => void handleRenewFreeTrial()}
+                disabled={renewing}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">autorenew</span>
+                {renewing ? 'Renewing 7-Day Free Access…' : 'Renew 7-Day Free Access (5 Domains & Servers)'}
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+              className={`${canRenewFreeTrial ? 'mt-2.5' : 'mt-5'} inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition-all cursor-pointer`}
             >
               <span className="material-symbols-outlined text-[18px]">lock_open</span>
               Upgrade Plan to See More Info

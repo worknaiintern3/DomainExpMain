@@ -7,6 +7,9 @@ import {
   StyleSheet,
   Platform,
   Animated,
+  Easing,
+  Keyboard,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +18,7 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 import { useTheme } from '../../store/theme-context';
 import { useAuth } from '../../store/auth-context';
 import { useRemoteConfig, type RemoteNavigationItem } from '../../store/remote-config-context';
+import { FreeTrialWelcomeModal } from '../../components/FreeTrialWelcomeModal';
 
 export const unstable_settings = {
   anchor: 'dashboard',
@@ -246,7 +250,39 @@ function CustomAnimatedTabBar(props: any) {
   const { isDark } = useTheme();
   const { navigationItems, isFeatureEnabled } = useRemoteConfig();
   const insets = useSafeAreaInsets();
+  useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(0);
+  const [keyboardVisible, setKeyboardVisible] = useState(() =>
+    typeof Keyboard.isVisible === 'function' ? Keyboard.isVisible() : false,
+  );
+  const dockAnim = useRef(
+    new Animated.Value(
+      typeof Keyboard.isVisible === 'function' && Keyboard.isVisible() ? 0 : 1,
+    ),
+  ).current;
+
+  useEffect(() => {
+    const animateDock = (show: boolean) => {
+      setKeyboardVisible(!show);
+      dockAnim.stopAnimation();
+      Animated.timing(dockAnim, {
+        toValue: show ? 1 : 0,
+        duration: show ? 150 : 90,
+        easing: show ? Easing.out(Easing.cubic) : Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    };
+
+    const subs = [
+      Keyboard.addListener('keyboardWillShow', () => animateDock(false)),
+      Keyboard.addListener('keyboardDidShow', () => animateDock(false)),
+      Keyboard.addListener('keyboardWillHide', () => animateDock(true)),
+      Keyboard.addListener('keyboardDidHide', () => animateDock(true)),
+    ];
+    return () => {
+      subs.forEach((sub) => sub.remove());
+    };
+  }, [dockAnim]);
 
   // Dynamic feature-flag and admin-controlled tab filtering & sorting
   const visibleRoutes = useMemo(() => {
@@ -323,29 +359,39 @@ function CustomAnimatedTabBar(props: any) {
   const activeBg = isDark ? activeColorConfig.bgDark : activeColorConfig.bgLight;
   const activeBorder = isDark ? activeColorConfig.borderDark : activeColorConfig.borderLight;
   const activeGlow = isDark ? activeColorConfig.glowDark : activeColorConfig.glowLight;
+  const dockTranslateY = dockAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [88, 0],
+  });
 
   return (
     <>
       {/* Bottom Guard to hide scrolling text below the dock */}
-      <View
+      <Animated.View
+        collapsable={false}
         pointerEvents="none"
         style={[
           styles.bottomGuard,
           {
             height: insets.bottom + (isAndroid ? 10 : 8),
             backgroundColor: isDark ? '#0b132b' : '#f8fafc',
+            opacity: dockAnim,
           },
         ]}
       />
 
       {/* Floating Navigation Dock */}
-      <View
+      <Animated.View
+        collapsable={false}
+        pointerEvents={keyboardVisible ? 'none' : 'auto'}
         style={[
           styles.floatingDock,
           {
             bottom: bottomMargin,
             backgroundColor: isDark ? '#0f172a' : '#ffffff',
             borderColor: isDark ? '#1e293b' : '#e2e8f0',
+            opacity: dockAnim,
+            transform: [{ translateY: dockTranslateY }],
           },
         ]}
         onLayout={(e: LayoutChangeEvent) => {
@@ -451,7 +497,7 @@ function CustomAnimatedTabBar(props: any) {
             );
           })}
         </View>
-      </View>
+      </Animated.View>
     </>
   );
 }
@@ -464,44 +510,47 @@ export default function TabsLayout() {
   }
 
   return (
-    <Tabs
-      backBehavior="initialRoute"
-      tabBar={(props) => <CustomAnimatedTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-      }}
-    >
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: 'Home',
+    <>
+      <Tabs
+        backBehavior="initialRoute"
+        tabBar={(props) => <CustomAnimatedTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
         }}
-      />
-      <Tabs.Screen
-        name="domains"
-        options={{
-          title: 'Domains',
-        }}
-      />
-      <Tabs.Screen
-        name="servers"
-        options={{
-          title: 'Servers',
-        }}
-      />
-      <Tabs.Screen
-        name="applications"
-        options={{
-          title: 'Apps',
-        }}
-      />
-      <Tabs.Screen
-        name="more"
-        options={{
-          title: 'More',
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen
+          name="dashboard"
+          options={{
+            title: 'Home',
+          }}
+        />
+        <Tabs.Screen
+          name="domains"
+          options={{
+            title: 'Domains',
+          }}
+        />
+        <Tabs.Screen
+          name="servers"
+          options={{
+            title: 'Servers',
+          }}
+        />
+        <Tabs.Screen
+          name="applications"
+          options={{
+            title: 'Apps',
+          }}
+        />
+        <Tabs.Screen
+          name="more"
+          options={{
+            title: 'More',
+          }}
+        />
+      </Tabs>
+      <FreeTrialWelcomeModal />
+    </>
   );
 }
 

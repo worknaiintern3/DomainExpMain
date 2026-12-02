@@ -316,6 +316,8 @@ export function mapBackendServerToServerItem(s: BackendServer): ServerItem {
   return {
     id: s.id,
     name: s.name,
+    hostname: s.hostname || undefined,
+    serverKind: s.serverKind || undefined,
     provider: formatServerProvider(s.serverKind, s.hostname, s.notes),
     region: formatServerRegion(s.region, s.hostname),
     ipAddress,
@@ -328,6 +330,9 @@ export function mapBackendServerToServerItem(s: BackendServer): ServerItem {
     memoryUsagePercent: dynamic.memoryUsagePercent,
     diskUsagePercent: dynamic.diskUsagePercent,
     connectedDomains: [],
+    providerAccountId: s.providerAccountId || undefined,
+    updatedAt: s.updatedAt,
+    provenance: s.provenance,
   };
 }
 

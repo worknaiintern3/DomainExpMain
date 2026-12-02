@@ -54,9 +54,12 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onClose?: () => void }> =
   useEffect(() => {
     let active = true;
     setMobileAdmin(false);
-    if (user) void getMobileAdminConfig().then(() => { if (active) setMobileAdmin(true); }).catch(() => undefined);
+    const role = user?.platformRole?.toUpperCase();
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+      void getMobileAdminConfig().then(() => { if (active) setMobileAdmin(true); }).catch(() => undefined);
+    }
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, user?.platformRole]);
   const { general, status: preferencesStatus } = usePreferences();
   const collapsed = useSidebarCollapsed();
   const compact = collapsed && !mobileOpen;

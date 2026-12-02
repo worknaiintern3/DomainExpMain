@@ -607,6 +607,8 @@ export default function ServersScreen() {
           </View>
         }
         contentContainerStyle={styles.scrollList}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }

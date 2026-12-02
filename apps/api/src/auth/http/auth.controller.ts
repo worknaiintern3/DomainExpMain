@@ -8,10 +8,13 @@ import {
   HttpCode,
   Inject,
   Post,
+  Query,
   Req,
+  Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 
 import {
@@ -81,6 +84,7 @@ function toPublicUser(user: {
   readonly displayName: string | null;
   readonly email: string;
   readonly id: string;
+  readonly platformRole?: string;
   readonly updatedAt: Date;
 }) {
   return {
@@ -88,6 +92,7 @@ function toPublicUser(user: {
     displayName: user.displayName,
     email: user.email,
     id: user.id,
+    platformRole: (user.platformRole || 'USER').toUpperCase(),
     updatedAt: user.updatedAt,
   };
 }
@@ -200,6 +205,111 @@ export class AuthController {
         throw new UnauthorizedException('Authentication failed');
       }
 
+      throw error;
+    }
+  }
+
+  @Post('google/mobile/start')
+  @HttpCode(200)
+  async googleMobileStart(
+    @Body() body: { mobileRedirectUri?: string },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const mobileRedirectUri =
+      typeof body?.mobileRedirectUri === 'string' ? body.mobileRedirectUri.trim() : '';
+    if (!mobileRedirectUri) {
+      throw new BadRequestException('mobileRedirectUri is required');
+    }
+
+    const configuredCallback = process.env.GOOGLE_OAUTH_MOBILE_REDIRECT_URI?.trim();
+    const rawProto = (req.headers['x-forwarded-proto'] as string) || 'http';
+    const proto = (rawProto.split(',')[0] || 'http').trim();
+    const rawHost =
+      (req.headers['x-forwarded-host'] as string) ||
+      (req.headers['host'] as string) ||
+      'localhost:4000';
+    const host = (rawHost.split(',')[0] || 'localhost:4000').trim();
+    const backendCallbackUrl =
+      configuredCallback || `${proto}://${host}/api/v1/auth/google/mobile-callback`;
+
+    try {
+      return await this.googleOAuthService.startMobileLogin(
+        mobileRedirectUri,
+        backendCallbackUrl,
+      );
+    } catch (error) {
+      if (error instanceof GoogleAuthenticationFailedError) {
+        throw new BadRequestException('Invalid mobile redirect URI');
+      }
+      throw error;
+    }
+  }
+
+  @Get('google/mobile-callback')
+  async googleMobileCallback(
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') oauthError: string | undefined,
+    @Res() reply: FastifyReply,
+  ) {
+    const appendParam = (baseUrl: string, key: string, value: string) => {
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${sep}${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+    };
+
+    if (oauthError) {
+      const redirectBase = state
+        ? await this.googleOAuthService.consumeMobileRedirectOnCancel(state)
+        : null;
+      if (redirectBase) {
+        return reply.code(302).redirect(appendParam(redirectBase, 'error', oauthError));
+      }
+      return reply.code(400).type('text/html').send('<h3>Google Sign-In was cancelled.</h3>');
+    }
+
+    if (!code || !state) {
+      return reply.code(400).type('text/html').send('<h3>Missing Google OAuth code or state.</h3>');
+    }
+
+    try {
+      const { mobileRedirectUri, exchangeCode } =
+        await this.googleOAuthService.completeMobileCallback(code, state);
+      return reply
+        .code(302)
+        .redirect(appendParam(mobileRedirectUri, 'exchangeCode', exchangeCode));
+    } catch (error: any) {
+      const redirectBase = error?.mobileRedirectUri as string | undefined;
+      const errCode =
+        error instanceof GoogleAccountEmailConflictError ? 'email_exists' : 'auth_failed';
+      if (redirectBase) {
+        return reply.code(302).redirect(appendParam(redirectBase, 'error', errCode));
+      }
+      return reply.code(401).type('text/html').send('<h3>Google authentication failed.</h3>');
+    }
+  }
+
+  @Post('google/mobile/exchange')
+  @HttpCode(200)
+  async googleMobileExchange(@Body() body: { exchangeCode?: string }) {
+    const exchangeCode =
+      typeof body?.exchangeCode === 'string' ? body.exchangeCode.trim() : '';
+    if (!exchangeCode) {
+      throw new BadRequestException('exchangeCode is required');
+    }
+
+    try {
+      const result = await this.googleOAuthService.exchangeMobileCode(exchangeCode);
+      return {
+        accessToken: result.accessToken,
+        accessTokenExpiresAt: result.accessTokenExpiresAt,
+        refreshToken: result.refreshToken,
+        session: result.session,
+        user: toPublicUser(result.user),
+      };
+    } catch (error) {
+      if (error instanceof GoogleAuthenticationFailedError) {
+        throw new UnauthorizedException('Invalid or expired Google sign-in code');
+      }
       throw error;
     }
   }

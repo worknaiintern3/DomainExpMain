@@ -107,6 +107,7 @@ export class PostgresOAuthIdentityRepository implements OAuthIdentityStore {
           email: users.email,
           id: users.id,
           normalizedEmail: users.normalizedEmail,
+          platformRole: users.platformRole,
           updatedAt: users.updatedAt,
         })
         .from(oauthIdentities)
@@ -158,6 +159,7 @@ export class PostgresOAuthIdentityRepository implements OAuthIdentityStore {
               email: users.email,
               id: users.id,
               normalizedEmail: users.normalizedEmail,
+              platformRole: users.platformRole,
               updatedAt: users.updatedAt,
             });
 

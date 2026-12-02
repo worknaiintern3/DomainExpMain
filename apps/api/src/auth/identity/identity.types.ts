@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   readonly displayName: string | null;
   readonly email: string;
   readonly id: string;
+  readonly platformRole?: string;
   readonly updatedAt: Date;
 }
 

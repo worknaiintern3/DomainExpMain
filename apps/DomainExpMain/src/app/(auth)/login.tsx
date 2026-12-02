@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../store/auth-context';
 import { useTheme } from '../../store/theme-context';
 import { Spacing } from '../../constants/theme';
@@ -26,7 +27,8 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login, isLoading } = useAuth();
+  const { login, loginWithGoogle, isLoading } = useAuth();
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const scrollViewRef = useRef<any>(null);
   const formContainerYRef = useRef(0);
@@ -77,6 +79,20 @@ export default function LoginScreen() {
       router.replace('/(tabs)/dashboard');
     } catch (err: any) {
       setErrorMessage(err?.message || 'Login failed. Please verify credentials.');
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (googleLoading || isLoading) return;
+    setErrorMessage(null);
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle();
+      router.replace('/(tabs)/dashboard');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Google Sign-In failed. Please try again.');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -198,15 +214,38 @@ export default function LoginScreen() {
 
             {/* Primary Action Button */}
             <TouchableOpacity
-              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
+              style={[styles.primaryButton, (isLoading || googleLoading) && styles.buttonDisabled]}
               onPress={handleLogin}
-              disabled={isLoading}
+              disabled={isLoading || googleLoading}
               activeOpacity={0.85}
             >
-              {isLoading ? (
+              {isLoading && !googleLoading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={styles.primaryButtonText}>Sign In  →</Text>
+              )}
+            </TouchableOpacity>
+
+            {/* Google Sign-In */}
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>OR</Text>
+              <View style={styles.orLine} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.googleButton, (isLoading || googleLoading) && styles.buttonDisabled]}
+              onPress={handleGoogleLogin}
+              disabled={isLoading || googleLoading}
+              activeOpacity={0.85}
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#0f172a" />
+              ) : (
+                <>
+                  <Ionicons name="logo-google" size={18} color="#ea4335" />
+                  <Text style={styles.googleButtonText}>Continue with Google</Text>
+                </>
               )}
             </TouchableOpacity>
           </View>
@@ -371,6 +410,38 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 4,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(148, 163, 184, 0.35)',
+  },
+  orText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  googleButton: {
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  googleButtonText: {
+    color: '#0f172a',
+    fontSize: 15,
+    fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',

@@ -9,6 +9,7 @@ import {
   emitBillingUpdated,
   fetchBillingPlans,
   fetchMyBillingState,
+  renewFreeTrial,
   restoreBillingPurchases,
 } from '@/api/billing';
 import { launchWebRazorpayCheckout } from '@/lib/razorpayCheckout';
@@ -283,6 +284,70 @@ export const BillingPage: React.FC = () => {
           >
             Dismiss
           </button>
+        </div>
+      ) : null}
+
+      {!billingState?.activeSubscription && billingState?.freeTrial ? (
+        <div
+          className={`mb-6 rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${
+            billingState.freeTrial.active
+              ? 'border-emerald-500/30 bg-emerald-500/5'
+              : 'border-amber-500/35 bg-amber-500/10'
+          }`}
+        >
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+                  billingState.freeTrial.active
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                    : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {billingState.freeTrial.active ? '7-Day Free Access Active' : '7-Day Free Access Expired'}
+              </span>
+              {billingState.freeTrial.active ? (
+                <span className="text-xs font-semibold text-secondary">
+                  {billingState.freeTrial.daysRemaining} day{billingState.freeTrial.daysRemaining === 1 ? '' : 's'} remaining
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-body-sm text-on-surface font-medium">
+              {billingState.freeTrial.active
+                ? `Full details are unlocked free for up to ${billingState.freeTrial.domainLimit} domains and ${billingState.freeTrial.serverLimit} servers until ${new Date(billingState.freeTrial.expiresAt).toLocaleDateString()}.`
+                : `Your 7-day free access for ${billingState.freeTrial.domainLimit} domains and ${billingState.freeTrial.serverLimit} servers has expired. Renew your 7-day free access or upgrade to a paid plan below.`}
+            </p>
+          </div>
+          {billingState.freeTrial.canRenew ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                setNotice(null);
+                try {
+                  const nextState = await renewFreeTrial();
+                  setBillingState(nextState);
+                  emitBillingUpdated();
+                  setNotice({
+                    type: 'success',
+                    text: '7-day free access renewed for up to 5 domains and 5 servers.',
+                  });
+                } catch (err: any) {
+                  setNotice({
+                    type: 'error',
+                    text: err?.detail || err?.message || 'Unable to renew 7-day free access.',
+                  });
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="shrink-0 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">autorenew</span>
+              Renew 7-Day Free Access
+            </button>
+          ) : null}
         </div>
       ) : null}
 

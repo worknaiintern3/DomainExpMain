@@ -1,3 +1,5 @@
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { apiGet, apiPost, apiPatch, setApiAccessToken, bootstrapMobileSession, getEffectiveApiUrl } from './api';
 import { getItem, setItem, deleteItem, STORAGE_KEYS, setActiveUserId, getCurrentActiveUserId, clearUserData } from './storage';
 import type { LoginResult, User, AuthSession } from '../types';
@@ -228,6 +230,73 @@ export async function loginUser(payload: LoginPayload): Promise<LoginResult> {
   }
 
   throw new Error('No account found for this email. Please check your credentials or register.');
+}
+
+export async function loginWithGoogle(): Promise<LoginResult> {
+  const mobileRedirectUri = Linking.createURL('auth/google');
+  const startRes = await apiPost<{ authorizationUrl: string }>(
+    '/auth/google/mobile/start',
+    { mobileRedirectUri },
+    { auth: false, retryOnUnauthorized: false },
+  );
+
+  if (!startRes?.authorizationUrl) {
+    throw new Error('Could not start Google Sign-In. Please try again.');
+  }
+
+  const browserRes = await WebBrowser.openAuthSessionAsync(
+    startRes.authorizationUrl,
+    mobileRedirectUri,
+  );
+
+  if (browserRes.type !== 'success' || !browserRes.url) {
+    throw new Error('Google Sign-In was cancelled.');
+  }
+
+  const parsedUrl = Linking.parse(browserRes.url);
+  const queryError =
+    typeof parsedUrl.queryParams?.error === 'string'
+      ? parsedUrl.queryParams.error
+      : null;
+  if (queryError) {
+    if (queryError === 'email_exists') {
+      throw new Error(
+        'An account with this email already exists. Sign in with your password first.',
+      );
+    }
+    if (queryError === 'access_denied') {
+      throw new Error('Google Sign-In was cancelled.');
+    }
+    throw new Error('Google authentication failed. Please try again.');
+  }
+
+  const exchangeCode =
+    typeof parsedUrl.queryParams?.exchangeCode === 'string'
+      ? parsedUrl.queryParams.exchangeCode
+      : null;
+  if (!exchangeCode) {
+    throw new Error('Google Sign-In did not return an authorization code.');
+  }
+
+  const result = await apiPost<LoginResult>(
+    '/auth/google/mobile/exchange',
+    { exchangeCode },
+    { auth: false, retryOnUnauthorized: false },
+  );
+
+  if (!result?.accessToken || !result?.user) {
+    throw new Error('Google Sign-In session could not be established.');
+  }
+
+  setActiveUserId(result.user.id);
+  setApiAccessToken(result.accessToken);
+  await setItem(STORAGE_KEYS.ACCESS_TOKEN, result.accessToken);
+  if (result.refreshToken) {
+    await setItem(STORAGE_KEYS.REFRESH_TOKEN, result.refreshToken);
+  }
+  await setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(result.user));
+
+  return result;
 }
 
 export async function registerUser(payload: RegisterPayload): Promise<LoginResult> {

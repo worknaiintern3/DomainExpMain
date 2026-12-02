@@ -61,6 +61,7 @@ import {
   type TicketPriority,
 } from '../../services/support';
 import { BillingPaywallView } from '../../components/BillingPaywallView';
+import { StylishAlertModal } from '../../components/StylishAlertModal';
 import type { ProviderAccount, EmailAccount, DomainItem } from '../../types';
 
 const PROVIDER_LOGOS: Record<string, any> = {
@@ -4684,82 +4685,24 @@ export default function MoreScreen() {
       </Modal>
 
       {/* ========================================================================= */}
-      {/* CUSTOM PROFESSIONAL FEEDBACK DIALOG (Replaces raw system alert)            */}
+      {/* CUSTOM STYLISH FEEDBACK DIALOG                                            */}
       {/* ========================================================================= */}
-      <Modal
-        visible={feedbackModal?.visible ?? false}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setFeedbackModal(null)}
-      >
-        <View style={styles.feedbackOverlay}>
-          <TouchableOpacity
-            style={styles.backdropTouchable}
-            activeOpacity={1}
-            onPress={() => setFeedbackModal(null)}
-          />
-          <View style={[styles.feedbackCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {/* Top Icon Badge */}
-            <View
-              style={[
-                styles.feedbackIconBadge,
-                {
-                  backgroundColor:
-                    feedbackModal?.type === 'success'
-                      ? colors.emeraldMuted
-                      : feedbackModal?.type === 'error'
-                      ? colors.roseMuted
-                      : colors.primaryMuted,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.feedbackIconGlyph,
-                  {
-                    color:
-                      feedbackModal?.type === 'success'
-                        ? colors.emerald
-                        : feedbackModal?.type === 'error'
-                        ? colors.rose
-                        : colors.primary,
-                  },
-                ]}
-              >
-                {feedbackModal?.type === 'success' ? '✓' : feedbackModal?.type === 'error' ? '✕' : 'ℹ'}
-              </Text>
-            </View>
-
-            {/* Title */}
-            <Text style={[styles.feedbackTitle, { color: colors.text }]}>
-              {feedbackModal?.title}
-            </Text>
-
-            {/* Message */}
-            <Text style={[styles.feedbackMessage, { color: colors.textSecondary }]}>
-              {feedbackModal?.message}
-            </Text>
-
-            {/* Action Button */}
-            <TouchableOpacity
-              style={[
-                styles.feedbackBtn,
-                {
-                  backgroundColor:
-                    feedbackModal?.type === 'error' ? colors.rose : colors.primary,
-                },
-              ]}
-              onPress={() => setFeedbackModal(null)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.feedbackBtnText}>
-                {feedbackModal?.type === 'success' ? 'Done' : 'Got it'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <StylishAlertModal
+        alert={
+          feedbackModal?.visible
+            ? {
+                title: feedbackModal.title,
+                message: feedbackModal.message,
+                type: feedbackModal.type,
+                badgeText:
+                  feedbackModal.title.toLowerCase().includes('payment')
+                    ? 'PAYMENT CONFIRMED'
+                    : undefined,
+              }
+            : null
+        }
+        onClose={() => setFeedbackModal(null)}
+      />
 
       {/* ========================================================================= */}
       {/* VIEW ALL DOMAINS FOR SELECTED PROVIDER ACCOUNT MODAL                       */}

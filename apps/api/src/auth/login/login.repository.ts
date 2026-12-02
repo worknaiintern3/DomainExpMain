@@ -33,6 +33,7 @@ export class PostgresLoginRepository implements LoginStore {
           id: users.id,
           normalizedEmail: users.normalizedEmail,
           passwordHash: passwordCredentials.passwordHash,
+          platformRole: users.platformRole,
           updatedAt: users.updatedAt,
         })
         .from(users)
@@ -56,6 +57,7 @@ export class PostgresLoginRepository implements LoginStore {
           email: row.email,
           id: row.id,
           normalizedEmail: row.normalizedEmail,
+          platformRole: row.platformRole,
           updatedAt: row.updatedAt,
         },
       };

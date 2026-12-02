@@ -37,6 +37,7 @@ import { fetchApplicationsList } from '../../services/applications';
 import { useMobileBillingAccess } from '../../services/billing';
 import { PlanUpgradeGate } from '../../components/PlanUpgradeGate';
 import { DomainLogoImage } from '../../components/ui/DomainLogoImage';
+import { SummaryHighlightsGrid } from '../../components/ui/SummaryHighlightsGrid';
 import type { DomainItem, ApplicationItem, ProviderAccount, ServerItem } from '../../types';
 
 const PROVIDER_LOGOS: Record<string, any> = {
@@ -136,6 +137,23 @@ function formatDate(dateStr?: string): string {
     });
   }
   return clean;
+}
+
+function formatDateTimeHighlight(dateStr?: string): string {
+  if (!dateStr) return 'Not Published';
+  const raw = dateStr.trim();
+  const parsed = new Date(raw);
+  if (!isNaN(parsed.getTime()) && raw.includes('T')) {
+    return parsed.toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
+  return formatDate(raw);
 }
 
 const BRAND_APP_CATALOG: Record<string, { name: string; packageId: string; playStoreUrl: string; url?: string }> = {
@@ -392,7 +410,7 @@ export default function DomainDetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const { hasActivePlan } = useMobileBillingAccess();
+  const { canAccessDomainDetails, freeTrial, freeTrialExpired } = useMobileBillingAccess();
 
   const [domain, setDomain] = useState<DomainItem | null>(null);
   const [matchedApp, setMatchedApp] = useState<ApplicationItem | null>(null);
@@ -1258,11 +1276,104 @@ export default function DomainDetailsScreen() {
           </View>
         </View>
 
+        {/* 2b. Domain Highlights Summary Strip (mirrors website above-the-gate preview) */}
+        {(() => {
+          const expiryToneColor =
+            effectiveDaysRemaining !== undefined && effectiveDaysRemaining <= 14
+              ? '#ef4444'
+              : effectiveDaysRemaining !== undefined && effectiveDaysRemaining <= 30
+              ? '#f59e0b'
+              : colors.text;
+          const expirySupporting =
+            effectiveDaysRemaining !== undefined
+              ? effectiveDaysRemaining > 1
+                ? `${effectiveDaysRemaining} days remaining`
+                : effectiveDaysRemaining === 1
+                ? '1 day remaining'
+                : effectiveDaysRemaining === 0
+                ? 'Expires today'
+                : `Expired ${Math.abs(effectiveDaysRemaining)} day${Math.abs(effectiveDaysRemaining) === 1 ? '' : 's'} ago`
+              : 'Expiry date unavailable';
+          const autoRenewLabel =
+            domain.autoRenew === undefined || domain.autoRenew === null
+              ? 'Unknown'
+              : domain.autoRenew
+              ? 'Enabled'
+              : 'Disabled';
+          const registrarSource = domain.providerAccountId
+            ? 'Provider account'
+            : liveInfo?.registrar
+            ? 'RDAP retrieved'
+            : 'Stored record';
+          const updatedValue = formatDateTimeHighlight(
+            effectiveUpdated || domain.updatedAt || domain.registrationDate,
+          );
+          const provenanceLabel = domain.provenance
+            ? domain.provenance.split('_').join(' ')
+            : 'USER ADDED';
+
+          const highlightCells = [
+            {
+              key: 'expiry',
+              icon: 'calendar-outline' as const,
+              label: 'EXPIRY',
+              value: effectiveExpires ? formatDate(effectiveExpires) : 'Not Published',
+              supporting: expirySupporting,
+              valueColor: expiryToneColor,
+            },
+            {
+              key: 'autorenew',
+              icon: 'sync-outline' as const,
+              label: 'AUTO-RENEW',
+              value: autoRenewLabel,
+              supporting: 'Stored preference',
+              valueColor: colors.text,
+            },
+            {
+              key: 'registrar',
+              icon: 'id-card-outline' as const,
+              label: 'REGISTRAR',
+              value: effectiveRegistrar,
+              supporting: registrarSource,
+              valueColor: colors.text,
+            },
+            {
+              key: 'updated',
+              icon: 'time-outline' as const,
+              label: 'LAST UPDATED',
+              value: updatedValue,
+              supporting: provenanceLabel,
+              valueColor: colors.text,
+            },
+          ];
+
+          return (
+            <SummaryHighlightsGrid
+              items={highlightCells.map((cell) => ({
+                ...cell,
+                supportingColor:
+                  cell.key === 'expiry' && cell.valueColor !== colors.text
+                    ? cell.valueColor
+                    : colors.textSecondary,
+              }))}
+            />
+          );
+        })()}
+
         {/* Gated Detailed Sections */}
         <PlanUpgradeGate
-          locked={!hasActivePlan}
-          title="Upgrade Plan to See Full Domain Details"
-          description="You're viewing basic domain highlights. Upgrade your plan to unlock infrastructure links, WHOIS dates, registrar, registrant contacts, nameservers, DNS records, and SSL intelligence."
+          locked={!canAccessDomainDetails(domain.id)}
+          canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+          title={
+            freeTrialExpired
+              ? '7-Day Free Access Expired'
+              : 'Upgrade Plan to See Full Domain Details'
+          }
+          description={
+            freeTrialExpired
+              ? 'Your 7-day free access for up to 5 domains & 5 servers has ended. Renew your 7-day free access or upgrade your plan to unlock full WHOIS, DNS, SSL & infrastructure details.'
+              : 'Free 7-day access covers up to 5 domains and 5 servers. Upgrade your plan to unlock infrastructure links, WHOIS dates, registrar, registrant contacts, nameservers, DNS records, and SSL intelligence for all domains.'
+          }
           highlights={['Live WHOIS & Dates', 'DNS & Nameservers', 'SSL & Infra Links']}
         >
         {/* 3. INFRASTRUCTURE & ACCOUNTS CARD */}

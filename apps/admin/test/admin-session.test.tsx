@@ -207,4 +207,47 @@ describe('admin session and overview recovery', () => {
     expect(getByRole(container, 'heading', { name: 'Platform Command Center' })).toBeTruthy();
     expect(localStorage.getItem('domainpulse_admin_token')).toBe('super-admin-token');
   });
+
+  it('rejects non-admin sign-in on LoginPage without storing a non-admin token', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({
+        accessToken: 'regular-user-jwt',
+        user: { id: 'u-1', email: 'user@example.test', platformRole: 'USER' },
+      }));
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/login']}>
+          <ThemeProvider>
+            <AdminLayout>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route element={<AdminProtectedRoute />}>
+                  <Route path="/" element={<PlatformOverviewPage />} />
+                </Route>
+              </Routes>
+            </AdminLayout>
+          </ThemeProvider>
+        </MemoryRouter>
+      );
+    });
+
+    const emailInput = container.querySelector('input[type="email"]') as HTMLInputElement;
+    const pwdInput = container.querySelector('input[type="password"]') as HTMLInputElement;
+    const submitBtn = getByRole(container, 'button', { name: /Sign In with Backend/i });
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(emailInput, 'user@example.test');
+      emailInput.dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(pwdInput, 'password123');
+      pwdInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      fireEvent.submit(submitBtn.closest('form')!);
+    });
+
+    expect(localStorage.getItem('domainpulse_admin_token')).toBeNull();
+    expect(container.textContent).toContain('Requires platform role SUPER_ADMIN or ADMIN');
+  });
 });

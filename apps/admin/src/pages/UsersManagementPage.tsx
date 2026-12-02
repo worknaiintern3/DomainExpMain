@@ -589,6 +589,14 @@ export const UsersManagementPage: React.FC = () => {
                                 Web Only
                               </span>
                             )}
+                            {(user.authProvider === 'google' || user.authProvider === 'both') && (
+                              <span
+                                className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
+                                title={user.googleEmail ? `Google: ${user.googleEmail}` : 'Signed in with Google'}
+                              >
+                                {user.authProvider === 'both' ? 'Google + Email' : 'Google'}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                             {user.email}

@@ -47,6 +47,7 @@ export class MongoRegistrationRepository implements RegistrationStore {
         email: input.email,
         id: userId,
         normalizedEmail: input.normalizedEmail,
+        platformRole: 'USER',
         updatedAt: now,
       };
 

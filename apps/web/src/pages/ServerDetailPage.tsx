@@ -26,7 +26,7 @@ const metadata = (value: string | null) => value || 'Not recorded';
 
 export const ServerDetailPage: React.FC = () => {
   const { serverId = '' } = useParams<{ serverId: string }>();
-  const { hasActivePlan } = useBillingAccess();
+  const { canAccessServerDetails, freeTrial, freeTrialExpired } = useBillingAccess();
   const [server, setServer] = useState<Server | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,9 +103,18 @@ export const ServerDetailPage: React.FC = () => {
       </section>
 
       <PlanUpgradeGate
-        locked={!hasActivePlan}
-        title="Upgrade Plan to See Full Server Telemetry & Specs"
-        description="You're viewing basic server identity. Upgrade your plan to unlock live availability checks, CPU/RAM/Disk specs, OS details, and hosted applications."
+        locked={!canAccessServerDetails(serverId)}
+        canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+        title={
+          freeTrialExpired
+            ? '7-Day Free Access Expired — Renew to View Details'
+            : 'Upgrade Plan to See Full Server Telemetry & Specs'
+        }
+        description={
+          freeTrialExpired
+            ? 'Your 7-day free access for up to 5 domains & 5 servers has ended. Renew your 7-day free access or upgrade to a paid plan to unlock live availability checks, CPU/RAM/Disk specs, and hosted applications.'
+            : 'Free 7-day access covers up to 5 domains and 5 servers. Upgrade your plan to unlock live availability checks, CPU/RAM/Disk specs, OS details, and hosted applications for all servers.'
+        }
         highlights={['Live Availability Ping', 'CPU, RAM & Disk Specs', 'Hosted Applications']}
       >
       <div className="flex w-full flex-col gap-unit-lg">

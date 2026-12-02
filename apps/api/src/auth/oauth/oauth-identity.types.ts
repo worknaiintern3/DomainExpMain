@@ -6,6 +6,7 @@ export interface OAuthUser {
   readonly email: string;
   readonly id: string;
   readonly normalizedEmail: string;
+  readonly platformRole?: string;
   readonly updatedAt: Date;
 }
 

@@ -153,6 +153,8 @@ export interface PlatformUser {
   suspendReason?: string | null;
   personalWorkspaceId: string;
   type: UserType;
+  authProvider?: 'google' | 'password' | 'both' | string;
+  googleEmail?: string | null;
   plan: UserPlan;
   billing?: UserBillingDetails;
   createdAt: string;

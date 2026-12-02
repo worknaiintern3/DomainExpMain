@@ -97,6 +97,8 @@ export function mapBackendDomainToDomainItem(d: BackendDomain): DomainItem {
     providerAccountId: d.registrarProviderAccountId || undefined,
     providerLabel: providerLabel || realRegistrar,
     dnsProviderAccountId: d.dnsProviderAccountId || undefined,
+    updatedAt: d.updatedAt,
+    provenance: d.provenance,
   };
 }
 

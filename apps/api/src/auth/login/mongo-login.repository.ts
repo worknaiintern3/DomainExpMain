@@ -45,6 +45,7 @@ export class MongoLoginRepository implements LoginStore {
           email: user.email,
           id: user.id,
           normalizedEmail: user.normalizedEmail,
+          platformRole: user.platformRole || 'USER',
           updatedAt: user.updatedAt,
         },
       };

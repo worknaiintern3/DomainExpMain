@@ -1,6 +1,6 @@
 import type { Database } from '@domainpulse/database';
 
-export type OAuthTransactionFlow = 'link' | 'login';
+export type OAuthTransactionFlow = 'link' | 'login' | 'mobile_login' | 'mobile_exchange';
 
 export interface CreateOAuthTransactionInput {
   readonly codeVerifier: string;
@@ -10,6 +10,9 @@ export interface CreateOAuthTransactionInput {
   readonly nonce: string;
   readonly provider: string;
   readonly state: string;
+  readonly redirectUri?: string | null;
+  readonly callbackRedirectUri?: string | null;
+  readonly exchangePayload?: string | null;
 }
 
 export interface CreatedOAuthTransaction {
@@ -21,6 +24,9 @@ export interface ConsumedOAuthTransaction {
   readonly flow: OAuthTransactionFlow;
   readonly linkingUserId: string | null;
   readonly nonce: string;
+  readonly redirectUri?: string | null;
+  readonly callbackRedirectUri?: string | null;
+  readonly exchangePayload?: string | null;
 }
 
 /**

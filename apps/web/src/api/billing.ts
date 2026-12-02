@@ -65,6 +65,20 @@ export interface BillingPaywallResponse {
   plans: BillingPlan[];
 }
 
+export interface FreeTrialState {
+  active: boolean;
+  expired: boolean;
+  startedAt: string;
+  expiresAt: string;
+  daysRemaining: number;
+  domainLimit: number;
+  serverLimit: number;
+  freeDomainIds: string[];
+  freeServerIds: string[];
+  searchedDomains?: string[];
+  canRenew: boolean;
+}
+
 export interface MyBillingStateResponse {
   billingEmail: string;
   stripeConfigured: boolean;
@@ -73,6 +87,7 @@ export interface MyBillingStateResponse {
   hasActivePlan?: boolean;
   activeSubscription: BillingSubscriptionItem | null;
   activePlan: BillingPlan | null;
+  freeTrial?: FreeTrialState;
   usage: {
     domainsCount: number;
     serversCount: number;
@@ -151,5 +166,19 @@ export function restoreBillingPurchases(): Promise<{
   return apiRequest('/billing/restore', {
     method: 'POST',
     body: {},
+  });
+}
+
+export function renewFreeTrial(): Promise<MyBillingStateResponse> {
+  return apiRequest<MyBillingStateResponse>('/billing/free-trial/renew', {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function recordFreeTrialDomainLookup(domainName: string): Promise<MyBillingStateResponse> {
+  return apiRequest<MyBillingStateResponse>('/billing/free-trial/record-lookup', {
+    method: 'POST',
+    body: { domainName },
   });
 }

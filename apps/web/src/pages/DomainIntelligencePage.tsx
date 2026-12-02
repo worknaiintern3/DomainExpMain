@@ -11,6 +11,8 @@ import {
 import { Button } from '@/components/common/Button';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DomainLiveLookupSection } from '@/features/domain-details/components/DomainLiveLookupSection';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 
 const TLDS = ['.com', '.in', '.ai', '.io', '.dev', '.app', '.tech', '.org'];
 
@@ -25,6 +27,7 @@ function displayDate(value: string | null | undefined): string {
 }
 
 export const DomainIntelligencePage: React.FC = () => {
+  const { canAccessDomainLookup, recordDomainLookup, freeTrial, freeTrialExpired } = useBillingAccess();
   const [input, setInput] = useState('');
   const [domain, setDomain] = useState<string | null>(null);
   const [historical, setHistorical] = useState<HistoricalWhoisData | null>(null);
@@ -56,6 +59,9 @@ export const DomainIntelligencePage: React.FC = () => {
     const clean = input.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     if (!clean || !clean.includes('.')) return;
     setDomain(clean);
+    if (canAccessDomainLookup(clean)) {
+      void recordDomainLookup(clean);
+    }
     setHistorical(null);
     setHistoricalError(null);
     setAvailability(null);
@@ -119,7 +125,15 @@ export const DomainIntelligencePage: React.FC = () => {
 
       {domain && (
         <>
-          <DomainLiveLookupSection domainId="" domainName={domain} />
+          <PlanUpgradeGate
+            locked={!canAccessDomainLookup(domain)}
+            canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+            title={freeTrialExpired ? '7-Day Free Trial Expired — Upgrade to View Details' : 'Free 5-Domain Limit Reached — Upgrade Plan'}
+            description={freeTrialExpired ? 'Your 7-day free trial has expired. Upgrade your plan or renew to unlock full domain intelligence and WHOIS details.' : 'You have already inspected 5 domains on your 7-day free trial. Upgrade your plan to view full details for any additional domains.'}
+            highlights={['Unlimited Domain Lookups', 'Live WHOIS & DNS', 'Historical WHOIS']}
+          >
+            <DomainLiveLookupSection domainId="" domainName={domain} />
+          </PlanUpgradeGate>
           <div className="grid grid-cols-1 gap-unit-lg xl:grid-cols-2">
             <section className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-unit-lg shadow-sm" aria-labelledby="historical-heading">
               <div className="flex flex-wrap items-center justify-between gap-unit-sm">

@@ -19,6 +19,7 @@ export class PostgresIdentityRepository implements IdentityStore {
           displayName: users.displayName,
           email: users.email,
           id: users.id,
+          platformRole: users.platformRole,
           updatedAt: users.updatedAt,
         })
         .from(users)

@@ -65,7 +65,7 @@ const SOURCE_KEYS: readonly DomainMetadataSource[] = ['rdap', 'dns', 'tls', 'htt
 
 export const DomainDetailPage: React.FC = () => {
   const { domainId = '' } = useParams<{ domainId: string }>();
-  const { hasActivePlan } = useBillingAccess();
+  const { canAccessDomainDetails, freeTrial, freeTrialExpired } = useBillingAccess();
   const { portfolio, status: preferencesStatus } = usePreferences();
   // Only the sources enabled in Portfolio settings are refreshed by "Refresh metadata" and by auto-refresh.
   const enabledSources = SOURCE_KEYS.filter((source) => portfolio.metadataSources[source]);
@@ -318,9 +318,18 @@ export const DomainDetailPage: React.FC = () => {
       </section>
 
       <PlanUpgradeGate
-        locked={!hasActivePlan}
-        title="Upgrade Plan to See Full Domain Intelligence"
-        description="You're viewing basic registration highlights. Upgrade your plan to unlock live WHOIS/RDAP records, DNS lookups, TLS status, monitoring, and full technical metadata."
+        locked={!canAccessDomainDetails(domainId)}
+        canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+        title={
+          freeTrialExpired
+            ? '7-Day Free Access Expired — Renew to View Details'
+            : 'Upgrade Plan to See Full Domain Intelligence'
+        }
+        description={
+          freeTrialExpired
+            ? 'Your 7-day free access for up to 5 domains & 5 servers has ended. Renew your 7-day free access or upgrade to a paid plan to unlock full live WHOIS, DNS, TLS, and monitoring details.'
+            : 'Free 7-day access covers up to 5 domains and 5 servers. Upgrade your plan to unlock live WHOIS/RDAP records, DNS lookups, TLS status, monitoring, and full technical metadata for all domains.'
+        }
         highlights={['Live WHOIS & RDAP', 'DNS & SSL Records', 'Uptime & Monitoring']}
       >
       <div className="grid grid-cols-1 items-start gap-unit-lg xl:grid-cols-3">

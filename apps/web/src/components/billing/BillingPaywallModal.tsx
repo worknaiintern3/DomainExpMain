@@ -11,6 +11,7 @@ import {
   restoreBillingPurchases,
 } from '@/api/billing';
 import { launchWebRazorpayCheckout } from '@/lib/razorpayCheckout';
+import { BillingStatusModal, type BillingStatusModalState } from './BillingStatusModal';
 
 const DEFAULT_CONFIG: BillingPaywallConfig = {
   id: 'default',
@@ -56,6 +57,7 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
 
   const [cycleTab, setCycleTab] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [statusModal, setStatusModal] = useState<BillingStatusModalState | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,7 +138,12 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
       const result = await launchWebRazorpayCheckout(order);
       if (result.paid) {
         onSuccess?.(result.message);
-        onClose();
+        setStatusModal({
+          title: 'Payment Successful',
+          message: result.message || `${selectedPlan.name} is now active on your account.`,
+          type: 'success',
+          badgeText: 'PAYMENT CONFIRMED',
+        });
       } else {
         setStatusMsg(result.message);
       }
@@ -157,7 +164,12 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
       if (res.restored) {
         emitBillingUpdated();
         onSuccess?.(res.message);
-        onClose();
+        setStatusModal({
+          title: 'Plan Restored',
+          message: res.message,
+          type: 'success',
+          badgeText: 'PLAN ACTIVE',
+        });
       } else {
         setStatusMsg(res.message);
       }
@@ -379,6 +391,16 @@ export const BillingPaywallModal: React.FC<BillingPaywallModalProps> = ({
           {config.disclaimerText}
         </p>
       </div>
+      <BillingStatusModal
+        status={statusModal}
+        onClose={() => {
+          const wasSuccess = statusModal?.type === 'success';
+          setStatusModal(null);
+          if (wasSuccess) {
+            onClose();
+          }
+        }}
+      />
     </div>
   );
 };

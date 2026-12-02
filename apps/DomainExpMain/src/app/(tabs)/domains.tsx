@@ -466,6 +466,8 @@ export default function DomainsScreen() {
           </View>
         }
         contentContainerStyle={[styles.scrollList, { paddingBottom: Spacing.xxxl + 120 }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }

@@ -52,11 +52,15 @@ export interface DomainItem {
   serverName?: string;
   serverIp?: string;
   serverProvider?: string;
+  updatedAt?: string;
+  provenance?: string;
 }
 
 export interface ServerItem {
   id: string;
   name: string;
+  hostname?: string;
+  serverKind?: string;
   provider: string;
   region?: string;
   ipAddress?: string;
@@ -70,6 +74,8 @@ export interface ServerItem {
   diskUsagePercent?: number;
   connectedDomains?: string[];
   providerAccountId?: string;
+  updatedAt?: string;
+  provenance?: string;
 }
 
 export interface ApplicationItem {

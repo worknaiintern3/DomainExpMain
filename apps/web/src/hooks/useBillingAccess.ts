@@ -3,6 +3,7 @@ import {
   BILLING_UPDATED_EVENT,
   type MyBillingStateResponse,
   fetchMyBillingState,
+  recordFreeTrialDomainLookup,
 } from '@/api/billing';
 import { useOptionalAuth } from '@/auth/AuthContext';
 
@@ -59,9 +60,67 @@ export function useBillingAccess() {
         billingState.activeSubscription.status === 'active'),
   );
 
+  const freeTrial = billingState?.freeTrial ?? null;
+  const freeTrialExpired = Boolean(freeTrial?.expired && !hasActivePlan);
+
+  const canAccessDomainDetails = useCallback(
+    (domainId?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      if (!domainId) return freeTrial.freeDomainIds.length < freeTrial.domainLimit;
+      if (freeTrial.freeDomainIds.includes(domainId)) return true;
+      return freeTrial.freeDomainIds.length < freeTrial.domainLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const canAccessServerDetails = useCallback(
+    (serverId?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      if (!serverId) return freeTrial.freeServerIds.length < freeTrial.serverLimit;
+      if (freeTrial.freeServerIds.includes(serverId)) return true;
+      return freeTrial.freeServerIds.length < freeTrial.serverLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const canAccessDomainLookup = useCallback(
+    (domainName?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      const searched = freeTrial.searchedDomains ?? [];
+      const clean = domainName?.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || '';
+      if (!clean) return searched.length < freeTrial.domainLimit;
+      if (searched.includes(clean)) return true;
+      return searched.length < freeTrial.domainLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const recordDomainLookup = useCallback(
+    async (domainName: string) => {
+      if (!user || hasActivePlan) return;
+      try {
+        const next = await recordFreeTrialDomainLookup(domainName);
+        cachedBySession.set(cacheKey, next);
+        setBillingState(next);
+      } catch {
+        // Non-fatal
+      }
+    },
+    [user, hasActivePlan, cacheKey],
+  );
+
   return {
     billingState,
     hasActivePlan,
+    freeTrial,
+    freeTrialExpired,
+    canAccessDomainDetails,
+    canAccessServerDetails,
+    canAccessDomainLookup,
+    recordDomainLookup,
     loading,
     refreshBillingAccess,
   };

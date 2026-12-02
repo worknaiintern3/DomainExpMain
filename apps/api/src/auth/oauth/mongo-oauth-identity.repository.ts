@@ -71,6 +71,7 @@ export class MongoOAuthIdentityRepository implements OAuthIdentityStore {
           email: user.email,
           id: user.id,
           normalizedEmail: user.normalizedEmail,
+          platformRole: user.platformRole || 'USER',
           updatedAt: user.updatedAt,
         },
       };
@@ -141,6 +142,7 @@ export class MongoOAuthIdentityRepository implements OAuthIdentityStore {
           email: input.email,
           id: userId,
           normalizedEmail: input.normalizedEmail,
+          platformRole: 'USER',
           updatedAt: now,
         },
       };

@@ -14,6 +14,7 @@ import {
   IconHistory,
   IconKey,
   IconLayout,
+  IconLogOut,
   IconMegaphone,
   IconMoon,
   IconNavigation,
@@ -38,6 +39,8 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
   const { toggleTheme, actualTheme } = useTheme();
 
   const [hasToken, setHasToken] = useState(adminClient.hasToken());
+  const [adminEmail, setAdminEmail] = useState<string | null>(() => adminClient.getAdminEmail());
+  const [adminRole, setAdminRole] = useState<string>(() => adminClient.getRole());
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showSessionModal, setShowSessionModal] = useState(false);
   const [email, setEmail] = useState('');
@@ -78,7 +81,11 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
   }, [hasToken, loadNotifications]);
 
   React.useEffect(() => {
-    const updateSession = () => setHasToken(adminClient.hasToken());
+    const updateSession = () => {
+      setHasToken(adminClient.hasToken());
+      setAdminEmail(adminClient.getAdminEmail());
+      setAdminRole(adminClient.getRole());
+    };
     window.addEventListener(ADMIN_SESSION_CHANGED_EVENT, updateSession);
     window.addEventListener('storage', updateSession);
     return () => {
@@ -431,15 +438,40 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
           </div>
         </div>
 
-        {/* FOOTER CONNECTION STATUS */}
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 px-2 space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Database Engine:</span>
-            <span className="font-bold px-2 py-0.5 rounded-full text-[10px] border text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-500/30 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              MONGODB ATLAS
-            </span>
-          </div>
+        {/* SIDEBAR ADMIN SESSION FOOTER */}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 px-2 space-y-2.5">
+          {hasToken ? (
+            <>
+              <div className="rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Admin Mail ID
+                  </span>
+                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
+                    {adminRole}
+                  </span>
+                </div>
+                <p
+                  className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-100 truncate"
+                  title={adminEmail || 'Super Admin'}
+                >
+                  {adminEmail || 'Super Admin'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors cursor-pointer"
+              >
+                <IconLogOut size={15} />
+                <span>Logout</span>
+              </button>
+            </>
+          ) : (
+            <div className="text-xs text-slate-500 dark:text-slate-400 px-1 py-1">
+              Not signed in
+            </div>
+          )}
         </div>
       </aside>
 
@@ -711,7 +743,7 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
             <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                 <span className="font-medium">Assigned Role:</span>
-                <span className="font-bold text-slate-900 dark:text-white">SUPER_ADMIN</span>
+                <span className="font-bold text-slate-900 dark:text-white">{adminClient.getRole()}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                 <span className="font-medium">Backend Sync:</span>

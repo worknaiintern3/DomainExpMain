@@ -40,6 +40,24 @@ export class BillingPlansController {
     return this.billingService.getUserBillingState(req.authPrincipal!.userId);
   }
 
+  @Post('free-trial/renew')
+  @UseGuards(AccessTokenGuard)
+  async renewFreeTrial(@Req() req: AuthenticatedRequest) {
+    return this.billingService.renewFreeTrial(req.authPrincipal!.userId);
+  }
+
+  @Post('free-trial/record-lookup')
+  @UseGuards(AccessTokenGuard)
+  async recordFreeTrialDomainLookup(
+    @Body() body: { domainName?: string },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.billingService.recordFreeTrialDomainLookup(
+      req.authPrincipal!.userId,
+      typeof body?.domainName === 'string' ? body.domainName : '',
+    );
+  }
+
   @Post('subscribe')
   @UseGuards(AccessTokenGuard)
   async subscribe(

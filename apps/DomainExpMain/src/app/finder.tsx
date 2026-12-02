@@ -22,6 +22,8 @@ import { fetchLiveDomainDetails, getDomainLogoUrl, LiveDomainInfo } from '../ser
 import { openWebsiteInBrowser } from '../services/websites';
 import { createDomain } from '../services/domains';
 import { DomainLogoImage } from '../components/ui/DomainLogoImage';
+import { PlanUpgradeGate } from '../components/PlanUpgradeGate';
+import { useMobileBillingAccess } from '../services/billing';
 import type { DomainSearchResult } from '../types';
 
 const FINDER_TLDS = ['.com', '.in', '.ai', '.io', '.dev', '.app', '.tech', '.org'];
@@ -32,6 +34,7 @@ export default function DomainFinderScreen() {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { currencySymbol } = useSettings();
+  const { canAccessDomainLookup, recordDomainLookup, freeTrial, freeTrialExpired } = useMobileBillingAccess();
 
   const [keyword, setKeyword] = useState(params.q || '');
   const [selectedTlds, setSelectedTlds] = useState<string[]>(['.com', '.in', '.ai', '.dev']);
@@ -82,6 +85,10 @@ export default function DomainFinderScreen() {
     setSelectedDomain(item);
     setLiveDetails(null);
     if (!item.available) {
+      if (!canAccessDomainLookup(item.domain)) {
+        return;
+      }
+      void recordDomainLookup(item.domain);
       setIsLoadingDetails(true);
       try {
         const data = await fetchLiveDomainDetails(item.domain);
@@ -367,6 +374,22 @@ export default function DomainFinderScreen() {
                 </View>
               ) : (
                 /* Registered Domain Real WHOIS / RDAP Details */
+                <PlanUpgradeGate
+                  locked={!canAccessDomainLookup(selectedDomain?.domain)}
+                  canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+                  compact
+                  title={
+                    freeTrialExpired
+                      ? '7-Day Free Trial Expired — Upgrade Plan'
+                      : 'Free 5-Domain Limit Reached — Upgrade Plan'
+                  }
+                  description={
+                    freeTrialExpired
+                      ? 'Your 7-day free trial has ended. Upgrade your plan or renew to inspect domain details.'
+                      : 'You have already inspected 5 domains on your 7-day free trial. Upgrade your plan to view details for more domains.'
+                  }
+                  highlights={['Unlimited Domain Lookups', 'Live WHOIS & RDAP', 'DNS & Nameservers']}
+                >
                 <View style={{ gap: 10 }}>
                   <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>
                     Live ICANN RDAP &amp; DNS Inspection
@@ -452,6 +475,7 @@ export default function DomainFinderScreen() {
                     </View>
                   )}
                 </View>
+                </PlanUpgradeGate>
               )}
 
               {/* Action Buttons for Registered vs Available */}

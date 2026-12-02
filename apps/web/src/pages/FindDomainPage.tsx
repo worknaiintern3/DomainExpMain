@@ -27,6 +27,8 @@ import { getActiveCurrency } from '@/lib/currency';
 
 import { useSearchParams } from 'react-router-dom';
 import { WhoisDetailsModal } from '@/components/whois/WhoisDetailsModal';
+import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
+import { useBillingAccess } from '@/hooks/useBillingAccess';
 import { lookupWhois } from '@/api/whois';
 import type { NormalizedWhoisData } from '@/api/whois.types';
 
@@ -211,6 +213,7 @@ export const FindDomainPage: React.FC = () => {
     setActionFeedback(msg);
     feedbackTimeoutRef.current = setTimeout(() => setActionFeedback(null), 3000);
   };
+  const { canAccessDomainLookup, recordDomainLookup, freeTrial, freeTrialExpired } = useBillingAccess();
   const [whoisModalDomain, setWhoisModalDomain] = useState<string | null>(null);
   const [whoisData, setWhoisData] = useState<NormalizedWhoisData | null>(null);
   const [whoisLoading, setWhoisLoading] = useState(false);
@@ -219,8 +222,13 @@ export const FindDomainPage: React.FC = () => {
   const handleOpenWhois = async (domainName: string) => {
     setWhoisModalDomain(domainName);
     setWhoisData(null);
-    setWhoisLoading(true);
     setWhoisError(null);
+    if (!canAccessDomainLookup(domainName)) {
+      setWhoisLoading(false);
+      return;
+    }
+    void recordDomainLookup(domainName);
+    setWhoisLoading(true);
     try {
       const data = await lookupWhois(domainName);
       setWhoisData(data);
@@ -615,7 +623,48 @@ export const FindDomainPage: React.FC = () => {
       {/* State 3: Empty State */}
       {searchState === 'empty' && <SearchEmptyState onSelectPrompt={handleSearch} />}
 
-      {whoisModalDomain && (
+      {whoisModalDomain && !canAccessDomainLookup(whoisModalDomain) ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-4 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-bold text-on-surface">{whoisModalDomain}</span>
+              <button
+                type="button"
+                onClick={() => setWhoisModalDomain(null)}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-secondary hover:bg-surface-container cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <PlanUpgradeGate
+              locked={true}
+              canRenewFreeTrial={Boolean(freeTrial?.canRenew)}
+              compact
+              title={
+                freeTrialExpired
+                  ? '7-Day Free Trial Expired — Upgrade Plan'
+                  : 'Free 5-Domain Limit Reached — Upgrade Plan'
+              }
+              description={
+                freeTrialExpired
+                  ? 'Your 7-day free trial has expired. Upgrade your plan or renew to inspect full domain details.'
+                  : 'You have already viewed 5 domains on your 7-day free trial. Upgrade your plan to unlock details for more domains.'
+              }
+              highlights={['Unlimited Domain Details', 'Live WHOIS & RDAP', 'DNS & SSL Records']}
+            >
+              <div className="p-6 space-y-3">
+                <div className="h-5 w-40 rounded bg-slate-500/20" />
+                <div className="h-4 w-full rounded bg-slate-500/20" />
+                <div className="h-4 w-3/4 rounded bg-slate-500/20" />
+              </div>
+            </PlanUpgradeGate>
+          </div>
+        </div>
+      ) : whoisModalDomain ? (
         <WhoisDetailsModal
           data={whoisData}
           domainName={whoisModalDomain}
@@ -630,7 +679,7 @@ export const FindDomainPage: React.FC = () => {
           onRefresh={() => whoisModalDomain && void handleOpenWhois(whoisModalDomain)}
           onAddToPortfolio={(domain) => handleToggleWatchlistFromInspector(domain)}
         />
-      )}
+      ) : null}
 
       {actionFeedback && (
         <div

@@ -63,6 +63,20 @@ export interface BillingPaywallResponse {
   plans: BillingPlan[];
 }
 
+export interface FreeTrialState {
+  active: boolean;
+  expired: boolean;
+  startedAt: string;
+  expiresAt: string;
+  daysRemaining: number;
+  domainLimit: number;
+  serverLimit: number;
+  freeDomainIds: string[];
+  freeServerIds: string[];
+  searchedDomains?: string[];
+  canRenew: boolean;
+}
+
 export interface MyBillingStateResponse {
   billingEmail: string;
   stripeConfigured: boolean;
@@ -71,6 +85,7 @@ export interface MyBillingStateResponse {
   hasActivePlan?: boolean;
   activeSubscription: BillingSubscriptionItem | null;
   activePlan: BillingPlan | null;
+  freeTrial?: FreeTrialState;
   usage: {
     domainsCount: number;
     serversCount: number;
@@ -313,6 +328,28 @@ export async function restoreBillingPurchases(): Promise<{
   return res;
 }
 
+export async function renewFreeTrial(): Promise<MyBillingStateResponse> {
+  const res = await apiPost<MyBillingStateResponse>('/billing/free-trial/renew', {});
+  const userKey = (await getActiveUserId()) || 'default';
+  lastActiveUserKey = userKey;
+  cachedStateByUser.set(userKey, res);
+  notifyBillingUpdated();
+  return res;
+}
+
+export async function recordFreeTrialDomainLookup(
+  domainName: string,
+): Promise<MyBillingStateResponse> {
+  const res = await apiPost<MyBillingStateResponse>('/billing/free-trial/record-lookup', {
+    domainName,
+  });
+  const userKey = (await getActiveUserId()) || 'default';
+  lastActiveUserKey = userKey;
+  cachedStateByUser.set(userKey, res);
+  notifyBillingUpdated();
+  return res;
+}
+
 export function useMobileBillingAccess() {
   const [billingState, setBillingState] = useState<MyBillingStateResponse | null>(
     () => cachedStateByUser.get(lastActiveUserKey) ?? null,
@@ -350,9 +387,67 @@ export function useMobileBillingAccess() {
         billingState.activeSubscription.status === 'active'),
   );
 
+  const freeTrial = billingState?.freeTrial ?? null;
+  const freeTrialExpired = Boolean(freeTrial?.expired && !hasActivePlan);
+
+  const canAccessDomainDetails = useCallback(
+    (domainId?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      if (!domainId) return freeTrial.freeDomainIds.length < freeTrial.domainLimit;
+      if (freeTrial.freeDomainIds.includes(domainId)) return true;
+      return freeTrial.freeDomainIds.length < freeTrial.domainLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const canAccessServerDetails = useCallback(
+    (serverId?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      if (!serverId) return freeTrial.freeServerIds.length < freeTrial.serverLimit;
+      if (freeTrial.freeServerIds.includes(serverId)) return true;
+      return freeTrial.freeServerIds.length < freeTrial.serverLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const canAccessDomainLookup = useCallback(
+    (domainName?: string | null): boolean => {
+      if (hasActivePlan) return true;
+      if (!freeTrial?.active) return false;
+      const searched = freeTrial.searchedDomains ?? [];
+      const clean =
+        domainName?.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || '';
+      if (!clean) return searched.length < freeTrial.domainLimit;
+      if (searched.includes(clean)) return true;
+      return searched.length < freeTrial.domainLimit;
+    },
+    [hasActivePlan, freeTrial],
+  );
+
+  const recordDomainLookup = useCallback(
+    async (domainName: string) => {
+      if (hasActivePlan) return;
+      try {
+        const next = await recordFreeTrialDomainLookup(domainName);
+        setBillingState(next);
+      } catch {
+        // Non-fatal
+      }
+    },
+    [hasActivePlan],
+  );
+
   return {
     billingState,
     hasActivePlan,
+    freeTrial,
+    freeTrialExpired,
+    canAccessDomainDetails,
+    canAccessServerDetails,
+    canAccessDomainLookup,
+    recordDomainLookup,
     loading,
     refreshBillingAccess: refresh,
   };
