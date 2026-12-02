@@ -488,97 +488,111 @@ export const DomainsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Header Bar */}
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-headline-md font-bold tracking-tight text-on-surface">
-              My Domains Portfolio
-            </h1>
-            <span className="rounded-full bg-primary/10 px-3 py-1 font-mono text-caption-xs font-bold text-primary border border-primary/20">
-              {domains.length} DOMAINS
-            </span>
+      {/* Stylish Website-Style Hero Banner (#321E48 -> #43637E) */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#65DCD5]/30 bg-gradient-to-br from-[#321E48] via-[#3a2a5c] to-[#43637E] p-6 sm:p-8 text-[#D9FFF4] shadow-xl">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-[#65DCD5]/20 blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#D9FFF4]">
+                My Domains Portfolio
+              </h1>
+              <span className="rounded-full border border-[#65DCD5]/40 bg-[#65DCD5]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#D9FFF4]">
+                {domains.length} DOMAINS
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-[#D9FFF4]/80">
+              Live WHOIS records, SSL security status, expiration countdowns &amp; renewal forecast.
+            </p>
           </div>
-          <p className="mt-1 text-body-sm text-secondary">
-            Live WHOIS records, SSL security status, expiration countdowns &amp; renewal forecast.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleSyncAll}
-            disabled={isSyncing}
-            className="inline-flex items-center gap-2 rounded-xl border border-outline-variant/60 bg-surface-container-low px-4 py-2.5 text-sm font-semibold text-on-surface transition hover:bg-surface-container hover:border-primary/40 disabled:opacity-50 shadow-sm"
-          >
-            <span className={`material-symbols-outlined text-[18px] text-primary ${isSyncing ? 'animate-spin' : ''}`}>
-              sync
-            </span>
-            <span>{isSyncing ? 'Syncing…' : 'Sync Providers'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSyncAll}
+              disabled={isSyncing}
+              className="inline-flex items-center gap-2 rounded-full border border-[#65DCD5]/45 bg-[#321E48]/50 px-5 py-2.5 text-sm font-semibold text-[#D9FFF4] backdrop-blur-sm transition hover:bg-[#43637E]/70 disabled:opacity-50 cursor-pointer"
+            >
+              <span className={`material-symbols-outlined text-[18px] text-[#65DCD5] ${isSyncing ? 'animate-spin' : ''}`}>
+                sync
+              </span>
+              <span>{isSyncing ? 'Syncing…' : 'Sync Providers'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary/90"
-          >
-            <span className="material-symbols-outlined text-[18px]">add</span>
-            <span>Add Domain</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#65DCD5] px-5 py-2.5 text-sm font-bold text-[#321E48] shadow-md transition hover:bg-[#D9FFF4] cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">add</span>
+              <span>Add Domain</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Top Portfolio Counters */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Domain Status Summary">
-        <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-sm">
-          <div className="flex items-center justify-between text-caption-xs font-bold uppercase text-secondary">
+      <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4" aria-label="Domain Status Summary">
+        <div className="rounded-3xl border border-[#43637E]/25 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#43637E]">
             <span>Total Domains</span>
-            <span className="material-symbols-outlined text-[18px] text-primary">language</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#D9FFF4] text-[#321E48]">
+              <span className="material-symbols-outlined text-[18px]">language</span>
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold text-on-surface">{domains.length}</p>
-          <p className="mt-1 text-caption-xs text-secondary">All monitored extensions</p>
+          <p className="mt-2.5 text-3xl font-bold text-[#321E48]">{domains.length}</p>
+          <p className="mt-1 text-caption-xs text-[#43637E]">All monitored extensions</p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-caption-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">
+        <div className="rounded-3xl border border-[#65DCD5]/45 bg-[#D9FFF4]/45 p-5 shadow-sm">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#321E48]">
             <span>Healthy (&gt;30d)</span>
-            <span className="material-symbols-outlined text-[18px]">verified</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#65DCD5] text-[#321E48]">
+              <span className="material-symbols-outlined text-[18px]">verified</span>
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{safeCount}</p>
-          <p className="mt-1 text-caption-xs text-secondary">Safe expiration timeline</p>
+          <p className="mt-2.5 text-3xl font-bold text-[#321E48]">{safeCount}</p>
+          <p className="mt-1 text-caption-xs text-[#43637E]">Safe expiration timeline</p>
         </div>
 
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-caption-xs font-bold uppercase text-amber-700 dark:text-amber-400">
+        <div className="rounded-3xl border border-[#43637E]/30 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#43637E]">
             <span>Warning (&le;30d)</span>
-            <span className="material-symbols-outlined text-[18px]">schedule</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#43637E] text-[#D9FFF4]">
+              <span className="material-symbols-outlined text-[18px]">schedule</span>
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">{warningCount}</p>
-          <p className="mt-1 text-caption-xs text-secondary">Expiring in 30 days</p>
+          <p className="mt-2.5 text-3xl font-bold text-[#43637E]">{warningCount}</p>
+          <p className="mt-1 text-caption-xs text-[#43637E]">Expiring in 30 days</p>
         </div>
 
-        <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-caption-xs font-bold uppercase text-rose-700 dark:text-rose-400">
+        <div className="rounded-3xl border border-[#65DCD5]/40 bg-gradient-to-br from-[#321E48] to-[#43637E] p-5 shadow-md text-[#D9FFF4]">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#65DCD5]">
             <span>Critical (&le;14d)</span>
-            <span className="material-symbols-outlined text-[18px]">alarm</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#65DCD5] text-[#321E48]">
+              <span className="material-symbols-outlined text-[18px]">alarm</span>
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold text-rose-600 dark:text-rose-400">{criticalCount}</p>
-          <p className="mt-1 text-caption-xs text-secondary">Immediate renewal required</p>
+          <p className="mt-2.5 text-3xl font-bold text-[#D9FFF4]">{criticalCount}</p>
+          <p className="mt-1 text-caption-xs text-[#D9FFF4]/80">Immediate renewal required</p>
         </div>
       </section>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#43637E]/20 bg-white p-3.5 shadow-sm md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {(['All', 'Critical', 'Warning', 'Safe'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
                 filter === tab
-                  ? 'bg-primary text-on-primary shadow-sm'
-                  : 'bg-surface-container-low text-secondary hover:bg-surface-container hover:text-on-surface'
+                  ? 'bg-[#321E48] text-[#D9FFF4] shadow-sm'
+                  : 'bg-[#D9FFF4]/55 text-[#321E48] hover:bg-[#65DCD5]/35'
               }`}
             >
               {tab === 'All' ? `All (${domains.length})` : tab === 'Critical' ? `Critical (${criticalCount})` : tab === 'Warning' ? `Warning (${warningCount})` : `Healthy (${safeCount})`}
@@ -586,8 +600,8 @@ export const DomainsPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="relative w-full max-w-xs">
-          <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-secondary">
+        <div className="relative w-full md:max-w-xs">
+          <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[18px] text-[#43637E]">
             search
           </span>
           <input
@@ -595,187 +609,154 @@ export const DomainsPage: React.FC = () => {
             placeholder="Search domains, registrars, TLDs…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-outline-variant bg-surface-container-low pl-9 pr-4 py-2 text-sm text-on-surface placeholder:text-secondary focus:border-primary focus:outline-none"
+            className="w-full rounded-full border border-[#43637E]/30 bg-[#D9FFF4]/25 pl-10 pr-4 py-2 text-sm text-[#321E48] placeholder:text-[#43637E]/70 focus:border-[#65DCD5] focus:outline-none focus:ring-2 focus:ring-[#65DCD5]/30"
           />
         </div>
       </div>
 
-      {/* Main Domains Table */}
-      <div className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-outline-variant/40 bg-surface-container-low text-caption-xs font-semibold uppercase tracking-wider text-secondary">
-                <th className="py-3.5 px-4">Domain</th>
-                <th className="py-3.5 px-4">Registrar</th>
-                <th className="py-3.5 px-4">Expiry Date</th>
-                <th className="py-3.5 px-4">Days Left</th>
-                <th className="py-3.5 px-4">Renewal (₹)</th>
-                <th className="py-3.5 px-4">Auto-Renew</th>
-                <th className="py-3.5 px-4">DNS &amp; SSL</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/30">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-secondary">
-                    <span className="material-symbols-outlined inline-block animate-spin text-[28px] text-primary mb-2">
-                      progress_activity
-                    </span>
-                    <p className="text-body-sm font-medium">Loading live domains…</p>
-                  </td>
-                </tr>
-              ) : filteredDomains.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-secondary">
-                    <span className="material-symbols-outlined text-[32px] text-outline mb-2">search_off</span>
-                    <p className="text-body-sm font-medium">No domains match the selected criteria.</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredDomains.map((d) => {
-                  const isCrit = d.status === 'critical';
-                  const isWarn = d.status === 'warning';
-                  const regKey = (d.providerKey || d.providerLabel || d.registrar || 'hostinger').toLowerCase();
-                  const matchedLogo = Object.keys(PROVIDER_LOGOS).find((k) => regKey.includes(k));
-                  const logo = matchedLogo ? PROVIDER_LOGOS[matchedLogo] : '/images/providers/hostinger.png';
+      {/* Modern Domains Card Showcase Grid */}
+      {loading ? (
+        <div className="rounded-3xl border border-[#43637E]/25 bg-white py-16 text-center text-[#43637E] shadow-sm">
+          <span className="material-symbols-outlined inline-block animate-spin text-[30px] text-[#321E48] mb-2">
+            progress_activity
+          </span>
+          <p className="text-body-sm font-semibold text-[#321E48]">Loading live domains…</p>
+        </div>
+      ) : filteredDomains.length === 0 ? (
+        <div className="rounded-3xl border border-[#43637E]/25 bg-white py-16 text-center text-[#43637E] shadow-sm">
+          <span className="material-symbols-outlined text-[36px] text-[#43637E]/60 mb-2">search_off</span>
+          <p className="text-body-sm font-semibold text-[#321E48]">No domains match the selected criteria.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredDomains.map((d) => {
+            const isCrit = d.status === 'critical';
+            const isWarn = d.status === 'warning';
+            const regKey = (d.providerKey || d.providerLabel || d.registrar || 'hostinger').toLowerCase();
+            const matchedLogo = Object.keys(PROVIDER_LOGOS).find((k) => regKey.includes(k));
+            const logo = matchedLogo ? PROVIDER_LOGOS[matchedLogo] : '/images/providers/hostinger.png';
 
-                return (
-                  <tr key={d.id} className="transition-colors hover:bg-surface-container-low/40">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={d.logoUrl || `https://www.google.com/s2/favicons?domain=${d.name}&sz=64`}
-                          alt={d.name}
-                          className="h-8 w-8 rounded-lg object-contain bg-surface-container-high border border-outline-variant/40 p-1"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = '/logo.png';
-                          }}
-                        />
-                        <div>
-                          <Link to={`/domains/${d.id}`} className="font-semibold text-on-surface hover:text-primary transition-colors">
-                            {d.name}
-                          </Link>
-                          <div className="flex items-center gap-1.5 text-caption-xs text-secondary">
-                            <span className="font-mono font-bold text-primary uppercase text-[10px]">{d.tld}</span>
-                            <span>·</span>
-                            <span>Reg: {d.registrationDate || '2023-01-15'}</span>
-                          </div>
+            return (
+              <div
+                key={d.id}
+                className="group flex flex-col justify-between rounded-3xl border border-[#43637E]/25 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#65DCD5] hover:shadow-lg"
+              >
+                <div>
+                  {/* Card Top: Logo + Domain Name + Days Left */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={d.logoUrl || `https://www.google.com/s2/favicons?domain=${d.name}&sz=64`}
+                        alt={d.name}
+                        className="h-11 w-11 shrink-0 rounded-2xl object-contain bg-[#D9FFF4]/60 border border-[#65DCD5]/40 p-1.5"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = '/logo.png';
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <Link
+                          to={`/domains/${d.id}`}
+                          className="block truncate text-base font-bold text-[#321E48] hover:text-[#43637E] hover:underline"
+                        >
+                          {d.name}
+                        </Link>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#43637E]">
+                          <span className="rounded-md bg-[#D9FFF4] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#321E48]">
+                            {d.tld}
+                          </span>
+                          <span>·</span>
+                          <span>Reg {d.registrationDate || '2023-01-15'}</span>
                         </div>
                       </div>
-                    </td>
+                    </div>
 
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <img src={logo} alt="Registrar" className="h-5 w-5 object-contain" />
-                        <span className="text-body-sm font-medium text-on-surface">
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border ${
+                        isCrit
+                          ? 'bg-[#321E48] text-[#D9FFF4] border-[#321E48]'
+                          : isWarn
+                            ? 'bg-[#43637E] text-[#D9FFF4] border-[#43637E]'
+                            : 'bg-[#D9FFF4] text-[#321E48] border-[#65DCD5]/55'
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${isCrit || isWarn ? 'bg-[#65DCD5]' : 'bg-[#321E48]'}`} />
+                      {d.daysRemaining}d left
+                    </span>
+                  </div>
+
+                  {/* Card Middle: Registrar, Expiry, Renewal, Auto-Renew, SSL */}
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-[#43637E]/15 bg-[#D9FFF4]/25 p-3 text-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#43637E]">Registrar</p>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <img src={logo} alt="Registrar" className="h-4 w-4 object-contain" />
+                        <span className="truncate font-semibold text-[#321E48]">
                           {formatRegistrarName(d.registrar)}
                         </span>
                       </div>
-                    </td>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#43637E]">Expires</p>
+                      <p className="mt-1 font-semibold text-[#321E48]">
+                        {new Date(d.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#43637E]">Renewal</p>
+                      <p className="mt-1 font-bold text-[#321E48]">₹{d.renewalPrice || 899}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#43637E]">Auto-Renew</p>
+                      <p className="mt-1 font-semibold text-[#321E48]">
+                        {d.autoRenew === true ? 'Enabled' : d.autoRenew === false ? 'Disabled' : 'Unknown'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
-                    <td className="py-3.5 px-4 text-body-sm text-secondary">
-                      {new Date(d.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </td>
+                {/* Card Footer: DNS/SSL & Actions */}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#43637E]/15 pt-3.5">
+                  <div className="min-w-0 text-[11px] text-[#43637E]">
+                    <p className="truncate font-medium text-[#321E48]">{d.dnsProvider}</p>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#43637E]">
+                      <span className="material-symbols-outlined text-[12px] text-[#321E48]">lock</span>
+                      SSL Active
+                    </span>
+                  </div>
 
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          isCrit
-                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                            : isWarn
-                            ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'
-                            : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
-                        }`}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                        {d.daysRemaining} days left
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 font-semibold text-on-surface">
-                      ₹{d.renewalPrice || 899}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      {d.autoRenew === true ? (
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 select-none cursor-default"
-                          title="Auto-renewal is active at domain registrar"
-                        >
-                          <span className="material-symbols-outlined text-[14px] text-emerald-600 dark:text-emerald-400">
-                            check_circle
-                          </span>
-                          <span>Enabled</span>
-                        </span>
-                      ) : d.autoRenew === false ? (
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-surface-container-high text-secondary border border-outline-variant/40 select-none cursor-default"
-                          title="Auto-renewal is inactive at domain registrar"
-                        >
-                          <span className="material-symbols-outlined text-[14px] text-outline">
-                            cancel
-                          </span>
-                          <span>Disabled</span>
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-surface-container text-secondary/70 border border-outline-variant/30 select-none cursor-default"
-                          title="Auto-renewal status not provided by registrar"
-                        >
-                          <span className="material-symbols-outlined text-[14px] text-outline">
-                            help
-                          </span>
-                          <span>Unknown</span>
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="flex flex-col text-caption-xs text-secondary">
-                        <span className="font-medium text-on-surface">{d.dnsProvider}</span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[12px]">lock</span>
-                          SSL Active
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleLookupWhois(d.name)}
-                          className="rounded-lg p-1.5 text-secondary hover:bg-surface-container hover:text-primary transition-colors"
-                          title="Query Live WHOIS Data"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">manage_search</span>
-                        </button>
-                        <Link
-                          to={`/domains/${d.id}`}
-                          className="rounded-lg p-1.5 text-secondary hover:bg-surface-container hover:text-primary transition-colors"
-                          title="View Full Details"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">visibility</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDomain(d.id, d.name)}
-                          className="rounded-lg p-1.5 text-secondary hover:bg-error/10 hover:text-error transition-colors"
-                          title="Delete Domain"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              }))}
-            </tbody>
-          </table>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleLookupWhois(d.name)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#43637E]/25 bg-[#D9FFF4]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[#321E48] transition hover:bg-[#65DCD5]/40 cursor-pointer"
+                      title="Query Live WHOIS Data"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">manage_search</span>
+                      <span>WHOIS</span>
+                    </button>
+                    <Link
+                      to={`/domains/${d.id}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#321E48] px-3 py-1.5 text-[11px] font-semibold text-[#D9FFF4] transition hover:bg-[#65DCD5] hover:text-[#321E48]"
+                      title="View Full Details"
+                    >
+                      <span>Details</span>
+                      <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDomain(d.id, d.name)}
+                      className="rounded-full p-1.5 text-[#43637E] hover:bg-[#321E48] hover:text-[#D9FFF4] transition-colors cursor-pointer"
+                      title="Delete Domain"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
 
       {/* Live WHOIS Details Modal */}
       <WhoisDetailsModal

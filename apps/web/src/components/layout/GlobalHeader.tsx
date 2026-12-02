@@ -18,7 +18,6 @@ const ROUTE_LABELS: Record<string, string> = {
   '/alerts': 'Alerts & Monitoring',
   '/activities': 'Recent Activity',
   '/notifications': 'Notifications',
-  '/google-play': 'Google Play Console',
   '/play-store': 'Play Store',
   '/domain-intelligence': 'Domain Intelligence',
   '/infrastructure-map': 'Infrastructure Map',

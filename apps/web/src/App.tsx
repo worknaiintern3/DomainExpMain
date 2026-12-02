@@ -16,7 +16,6 @@ import { DomainIntelligencePage } from './pages/DomainIntelligencePage';
 import { DomainsPage } from './pages/DomainsPage';
 import { FindDomainPage } from './pages/FindDomainPage';
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
-import { GooglePlayPage } from './pages/GooglePlayPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { PlayStoreSearchPage } from './pages/PlayStoreSearchPage';
 import { InfrastructureMapPage } from './pages/InfrastructureMapPage';
@@ -61,7 +60,6 @@ export const App: React.FC = () => (
             <Route path="/domains/:domainId" element={<DomainDetailPage />} />
             <Route path="/find-domain" element={<FindDomainPage />} />
             <Route path="/domain-intelligence" element={<DomainIntelligencePage />} />
-            <Route path="/google-play" element={<GooglePlayPage />} />
             <Route path="/play-store" element={<PlayStoreSearchPage />} />
             <Route path="/servers" element={<ServersPage />} />
             <Route path="/servers/:serverId" element={<ServerDetailPage />} />

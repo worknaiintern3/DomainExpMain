@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/common/Button';
+import { DomainAnimatedBackground } from '@/components/auth/DomainAnimatedBackground';
+import { DomainHudAnimation } from '@/components/auth/DomainHudAnimation';
 import { useAuth } from '@/auth/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -12,7 +14,7 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  // const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const submit = async (event: React.FormEvent) => {
@@ -38,6 +40,7 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  /* Temporarily disabled: Sign in with Google
   const signInWithGoogle = async () => {
     setMessage(null);
     setGoogleSubmitting(true);
@@ -50,6 +53,7 @@ export const LoginPage: React.FC = () => {
       setGoogleSubmitting(false);
     }
   };
+  */
 
   return (
     <AuthCard title="Welcome back" subtitle="Sign in to pick up where you left off.">
@@ -69,9 +73,10 @@ export const LoginPage: React.FC = () => {
           </span>
         </label>
         {(message ?? auth.error) && <p role="alert" className="text-body-sm text-error">{message ?? auth.error}</p>}
-        <Button type="submit" variant="primary" size="lg" className="h-12 w-full" disabled={submitting || googleSubmitting}>
+        <Button type="submit" variant="primary" size="lg" className="h-12 w-full" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
+        {/* Temporarily disabled: Sign in with Google
         <div className="flex items-center gap-3" aria-hidden="true">
           <span className="h-px flex-1 bg-outline-variant" />
           <span className="text-caption-xs text-secondary">OR</span>
@@ -87,6 +92,7 @@ export const LoginPage: React.FC = () => {
         >
           {googleSubmitting ? 'Redirecting…' : 'Sign in with Google'}
         </Button>
+        */}
         <p className="pt-2 text-center text-body-sm text-secondary">
           New to DomainExpert? <Link className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline" to="/register">Create an account</Link>
         </p>
@@ -100,60 +106,51 @@ export const AuthCard: React.FC<React.PropsWithChildren<{ title: string; subtitl
   const landingUrl = env?.['VITE_LANDING_URL']?.trim() || '/';
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-6 sm:px-8 sm:py-10">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-40 h-96 w-96 rounded-full bg-primary-fixed/55 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-tertiary-container/70 blur-3xl" />
-      <section className="relative grid w-full max-w-5xl overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-modal lg:grid-cols-[0.95fr_1.05fr]" aria-labelledby="auth-title">
-        <div className="relative hidden min-h-[620px] flex-col justify-between overflow-hidden bg-primary px-10 py-10 text-on-primary lg:flex">
-          <div aria-hidden="true" className="absolute -right-32 -top-24 h-80 w-80 rounded-full border border-white/15 bg-white/5" />
-          <div aria-hidden="true" className="absolute -bottom-28 -left-32 h-96 w-96 rounded-full border border-white/15 bg-white/5" />
-          <a href={landingUrl} className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-lg text-lg font-bold tracking-tight text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            <img src="/logo.png" alt="DomainExpert" className="h-9 w-9 rounded-xl object-cover shadow-micro border border-white/20" />
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#321E48] px-4 py-6 sm:px-8 sm:py-10">
+      <DomainAnimatedBackground />
+      <section
+        className="relative z-10 grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#65DCD5]/35 bg-[#321E48]/25 shadow-[0_28px_80px_-15px_rgba(10,5,20,0.65)] backdrop-blur-md lg:grid-cols-[0.9fr_1.1fr]"
+        aria-labelledby="auth-title"
+      >
+        <div className="relative hidden min-h-[490px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#321E48]/60 via-[#3b2955]/55 to-[#43637E]/55 px-8 py-8 text-[#D9FFF4] backdrop-blur-sm lg:flex">
+          <div aria-hidden="true" className="absolute -right-28 -top-24 h-64 w-64 rounded-full border border-[#65DCD5]/25 bg-[#65DCD5]/10 blur-xl" />
+          <div aria-hidden="true" className="absolute -bottom-28 -left-28 h-72 w-72 rounded-full border border-[#D9FFF4]/20 bg-[#D9FFF4]/10 blur-xl" />
+          <a href={landingUrl} className="relative z-10 inline-flex w-fit items-center gap-2.5 rounded-lg text-base font-bold tracking-tight text-[#D9FFF4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#65DCD5]">
+            <img src="/logo.png" alt="DomainExpert" className="h-8 w-8 rounded-xl object-cover shadow-micro border border-[#65DCD5]/40" />
             DomainExpert
           </a>
           <div className="relative z-10">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-caption-xs font-semibold tracking-wide text-white/90">
-              <span className="h-1.5 w-1.5 rounded-full bg-healthy" /> YOUR WORKSPACE
+            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#65DCD5]/40 bg-[#65DCD5]/15 px-3 py-1 text-[11px] font-bold tracking-wide text-[#D9FFF4]">
+              <span className="h-2 w-2 rounded-full bg-[#65DCD5] animate-pulse" /> LIVE DOMAIN COMMAND
             </p>
-            <h2 className="max-w-sm text-4xl font-semibold leading-tight tracking-tight text-white">Every domain and server, in one clear view.</h2>
-            <p className="mt-5 max-w-sm text-body-lg leading-relaxed text-white/75">Stay on top of renewals, infrastructure, and the details that keep your sites running.</p>
-            <div className="mt-9 rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-sm">
-              <div className="flex items-center justify-between border-b border-white/15 pb-4">
-                <span className="text-body-sm font-semibold">Your portfolio at a glance</span>
-                <span className="material-symbols-outlined text-white/70">space_dashboard</span>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-body-sm text-white/85">
-                <span className="flex items-center gap-2"><span className="material-symbols-outlined text-[18px]">language</span> Domains</span>
-                <span className="flex items-center gap-2"><span className="material-symbols-outlined text-[18px]">dns</span> Servers</span>
-                <span className="flex items-center gap-2"><span className="material-symbols-outlined text-[18px]">monitor_heart</span> Monitoring</span>
-                <span className="flex items-center gap-2"><span className="material-symbols-outlined text-[18px]">notifications_active</span> Alerts</span>
-              </div>
-            </div>
+            <h2 className="max-w-xs text-3xl font-bold leading-tight tracking-tight text-[#D9FFF4]">
+              Every domain and server, in one clear view.
+            </h2>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#D9FFF4]/80">
+              Monitor renewals, SSL certificates, DNS records, and live servers in real time.
+            </p>
+            <DomainHudAnimation />
           </div>
-          <p className="relative z-10 text-caption-xs text-white/60">A calmer way to manage your web portfolio.</p>
+          <p className="relative z-10 text-caption-xs text-[#65DCD5]/90">Unified domain &amp; infrastructure intelligence.</p>
         </div>
-        <div className="flex min-w-0 flex-col px-6 py-7 sm:px-10 sm:py-10 lg:px-14 lg:py-12">
-          <div className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-body-sm font-bold tracking-tight text-on-surface lg:hidden">
-              <img src="/logo.png" alt="DomainExpert" className="h-8 w-8 rounded-lg object-cover shadow-micro border border-outline-variant/30" />
+        <div className="flex min-w-0 flex-col bg-gradient-to-b from-white/75 to-[#D9FFF4]/65 backdrop-blur-md px-6 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-8">
+          <div className="flex items-center justify-between gap-4 lg:hidden">
+            <span className="flex items-center gap-2 text-body-sm font-bold tracking-tight text-[#321E48]">
+              <img src="/logo.png" alt="DomainExpert" className="h-8 w-8 rounded-lg object-cover shadow-micro border border-[#43637E]/30" />
               DomainExpert
             </span>
-            <a href={landingUrl} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-body-sm font-semibold text-primary transition-colors hover:bg-primary-fixed/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-              <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-              Back to website
-            </a>
           </div>
-          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10 lg:py-12">
-            <div className="mb-8">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-primary-fixed text-primary">
-                <span className="material-symbols-outlined">lock_open</span>
+          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-4 lg:py-6">
+            <div className="mb-5">
+              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[#321E48] text-[#65DCD5] shadow-md">
+                <span className="material-symbols-outlined text-[20px]">lock_open</span>
               </div>
-              <h1 id="auth-title" className="text-display-lg-mobile font-semibold tracking-tight text-on-surface sm:text-display-lg">{title}</h1>
-              <p className="mt-2 text-body-md text-secondary">{subtitle}</p>
+              <h1 id="auth-title" className="text-2xl font-bold tracking-tight text-[#321E48] sm:text-3xl">{title}</h1>
+              <p className="mt-1.5 text-sm text-[#43637E]">{subtitle}</p>
             </div>
             {children}
           </div>
-          <p className="text-center text-caption-xs text-secondary">Your workspace, right where you left it.</p>
+          <p className="text-center text-caption-xs text-[#43637E]">Your workspace, right where you left it.</p>
         </div>
       </section>
     </main>
@@ -168,11 +165,11 @@ export const LabeledInput: React.FC<{
   type?: string;
   value: string;
 }> = ({ autoComplete, label, minLength, onChange, type = 'text', value }) => (
-  <label className="flex flex-col gap-1.5 text-label-md font-medium text-on-surface">
+  <label className="flex flex-col gap-1.5 text-label-md font-semibold text-[#321E48]">
     {label}
     <input
       autoComplete={autoComplete}
-      className="h-12 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 text-body-md text-on-surface transition-colors placeholder:text-secondary focus:border-primary focus:ring-2 focus:ring-primary/20 focus-visible:outline-2 focus-visible:outline-primary"
+      className="h-12 rounded-xl border border-[#43637E]/30 bg-white px-3.5 text-body-md text-[#321E48] transition-colors placeholder:text-[#43637E]/60 focus:border-[#65DCD5] focus:ring-2 focus:ring-[#65DCD5]/35 focus-visible:outline-2 focus-visible:outline-[#65DCD5]"
       minLength={minLength}
       onChange={(event) => onChange(event.target.value)}
       required

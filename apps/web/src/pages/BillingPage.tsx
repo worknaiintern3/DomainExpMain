@@ -208,40 +208,40 @@ export const BillingPage: React.FC = () => {
         onClick={() => setSelectedPlanId(plan.id)}
         className={`w-full text-left rounded-2xl p-4 flex items-center gap-3.5 transition-all cursor-pointer ${
           isSelected
-            ? 'bg-[#1A1C26] border-2 border-white shadow-lg shadow-black/25'
-            : 'bg-[#171922] border border-[#292C3A] hover:border-[#3D4257]'
+            ? 'bg-[#321E48]/90 border-2 border-[#65DCD5] shadow-lg shadow-[#321E48]/40'
+            : 'bg-[#321E48]/45 border border-[#65DCD5]/20 hover:border-[#65DCD5]/55'
         }`}
       >
         <span
           className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-            isSelected ? 'bg-white' : 'border-2 border-[#565D72] bg-transparent'
+            isSelected ? 'bg-[#65DCD5]' : 'border-2 border-[#65DCD5]/45 bg-transparent'
           }`}
         >
-          {isSelected ? <span className="w-2.5 h-2.5 rounded-full bg-[#13141B]" /> : null}
+          {isSelected ? <span className="w-2.5 h-2.5 rounded-full bg-[#321E48]" /> : null}
         </span>
 
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[17px] font-bold text-[#F5F6FA]">{plan.name}</span>
+            <span className="text-[17px] font-bold text-[#D9FFF4]">{plan.name}</span>
             {plan.badgeText ? (
-              <span className="px-2 py-0.5 rounded-md bg-[#DE7746] text-white text-[10px] font-extrabold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#65DCD5] text-[#321E48] text-[10px] font-extrabold uppercase tracking-wider">
                 {plan.badgeText}
               </span>
             ) : null}
             {isCurrentActive ? (
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#D9FFF4]/20 border border-[#65DCD5]/40 text-[#D9FFF4] text-[10px] font-extrabold uppercase tracking-wider">
                 CURRENT
               </span>
             ) : null}
           </div>
-          <p className="text-[13px] text-[#8F96AA] mt-0.5">{plan.subtitle}</p>
+          <p className="text-[13px] text-[#D9FFF4]/75 mt-0.5">{plan.subtitle}</p>
         </div>
 
         <div className="text-right shrink-0">
-          <div className="text-[17px] font-bold text-[#F5F6FA]">
+          <div className="text-[17px] font-bold text-[#D9FFF4]">
             {formatPrice(plan.currencySymbol || '₹', displayPrice)}
           </div>
-          <div className="text-[12px] text-[#8E95A9]">{subPriceText}</div>
+          <div className="text-[12px] text-[#65DCD5]">{subPriceText}</div>
         </div>
       </button>
     );
@@ -352,32 +352,32 @@ export const BillingPage: React.FC = () => {
       ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 7 cols: Exact Dark Paywall Card matching Mobile */}
-        <div className="lg:col-span-7 rounded-3xl bg-[#13141B] text-[#F5F6FA] border border-[#262938] p-6 sm:p-8 shadow-2xl">
+        {/* Left 7 cols: Website-Themed Plan Selector (#321E48 -> #43637E) */}
+        <div className="lg:col-span-7 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#321E48] via-[#3a2a5c] to-[#43637E] text-[#D9FFF4] border border-[#65DCD5]/35 p-6 sm:p-8 shadow-2xl">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-[28px] leading-tight font-bold tracking-tight text-[#F5F6FA]">
+              <h2 className="text-[28px] leading-tight font-bold tracking-tight text-[#D9FFF4]">
                 {config.heading}
               </h2>
-              <p className="text-[15px] text-[#959CB0] mt-2 leading-relaxed">{config.subtitle}</p>
+              <p className="text-[15px] text-[#D9FFF4]/80 mt-2 leading-relaxed">{config.subtitle}</p>
             </div>
             {activeSub ? (
-              <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#65DCD5]/20 border border-[#65DCD5]/40 text-[#D9FFF4] text-xs font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#65DCD5]" />
                 {activeSub.planName}
               </span>
             ) : null}
           </div>
 
           {/* Monthly / Yearly Toggle */}
-          <div className="mt-6 p-1 rounded-full bg-[#1D1F2A] flex items-center">
+          <div className="mt-6 p-1 rounded-full bg-[#321E48]/70 border border-[#65DCD5]/25 flex items-center">
             <button
               type="button"
               onClick={() => setCycleTab('monthly')}
-              className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex-1 py-2.5 rounded-full text-sm font-bold transition-all cursor-pointer ${
                 cycleTab === 'monthly'
-                  ? 'bg-[#13141B] text-[#F5F6FA] shadow'
-                  : 'text-[#8D94A8] hover:text-white'
+                  ? 'bg-[#65DCD5] text-[#321E48] shadow'
+                  : 'text-[#D9FFF4]/75 hover:text-[#D9FFF4]'
               }`}
             >
               Monthly
@@ -385,15 +385,19 @@ export const BillingPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setCycleTab('yearly')}
-              className={`flex-1 py-2.5 rounded-full text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 py-2.5 rounded-full text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 cycleTab === 'yearly'
-                  ? 'bg-[#13141B] text-[#F5F6FA] shadow'
-                  : 'text-[#8D94A8] hover:text-white'
+                  ? 'bg-[#65DCD5] text-[#321E48] shadow'
+                  : 'text-[#D9FFF4]/75 hover:text-[#D9FFF4]'
               }`}
             >
               <span>Yearly</span>
               {config.yearlyBadgeText ? (
-                <span className="text-[12px] font-extrabold text-[#EA7B4A] uppercase">
+                <span
+                  className={`text-[11px] font-extrabold uppercase ${
+                    cycleTab === 'yearly' ? 'text-[#321E48]' : 'text-[#65DCD5]'
+                  }`}
+                >
                   {config.yearlyBadgeText}
                 </span>
               ) : null}
@@ -401,17 +405,17 @@ export const BillingPage: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#8E95A9] text-sm">
-              <div className="w-7 h-7 rounded-full border-2 border-white/25 border-t-white animate-spin" />
+            <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#D9FFF4]/80 text-sm">
+              <div className="w-7 h-7 rounded-full border-2 border-[#65DCD5]/30 border-t-[#65DCD5] animate-spin" />
               <span>Loading subscription plans...</span>
             </div>
           ) : error ? (
-            <div className="mt-6 rounded-2xl bg-red-500/10 border border-red-500/30 p-5 text-center space-y-3">
-              <p className="text-sm text-red-300">{error}</p>
+            <div className="mt-6 rounded-2xl bg-[#321E48]/60 border border-[#65DCD5]/35 p-5 text-center space-y-3">
+              <p className="text-sm text-[#D9FFF4]">{error}</p>
               <button
                 type="button"
                 onClick={() => void loadBillingData()}
-                className="px-4 py-2 rounded-full bg-[#262938] hover:bg-[#32364A] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#65DCD5] hover:bg-[#D9FFF4] text-[#321E48] text-xs font-bold cursor-pointer"
               >
                 Try Again
               </button>
@@ -423,11 +427,11 @@ export const BillingPage: React.FC = () => {
               {oneTimePlans.length > 0 ? (
                 <>
                   <div className="my-5 flex items-center gap-3">
-                    <div className="flex-1 h-px bg-[#262938]" />
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-[#8E95A9]">
+                    <div className="flex-1 h-px bg-[#65DCD5]/25" />
+                    <span className="text-[11px] font-bold tracking-wider uppercase text-[#65DCD5]">
                       {config.oneTimeDividerText}
                     </span>
-                    <div className="flex-1 h-px bg-[#262938]" />
+                    <div className="flex-1 h-px bg-[#65DCD5]/25" />
                   </div>
 
                   <div className="space-y-3">{oneTimePlans.map(renderPlanRow)}</div>
@@ -437,10 +441,10 @@ export const BillingPage: React.FC = () => {
           )}
 
           {billingState && billingState.razorpayConfigured === false ? (
-            <div className="mt-5 rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200 leading-relaxed">
+            <div className="mt-5 rounded-xl bg-[#321E48]/70 border border-[#65DCD5]/35 px-4 py-3 text-xs text-[#D9FFF4]/90 leading-relaxed">
               Razorpay payment gateway is not configured on the live API server yet. Add your{' '}
-              <code className="font-mono">RAZORPAY_KEY_ID</code> and{' '}
-              <code className="font-mono">RAZORPAY_KEY_SECRET</code> in the server environment or{' '}
+              <code className="font-mono text-[#65DCD5]">RAZORPAY_KEY_ID</code> and{' '}
+              <code className="font-mono text-[#65DCD5]">RAZORPAY_KEY_SECRET</code> in the server environment or{' '}
               <strong>Admin Panel → Subscription &amp; Billing</strong>.
             </div>
           ) : null}
@@ -450,41 +454,41 @@ export const BillingPage: React.FC = () => {
             type="button"
             disabled={loading || !selectedPlan || submitting}
             onClick={() => void handleSubscribe()}
-            className="mt-6 w-full py-4 px-5 rounded-full bg-[#F3F4F6] hover:bg-white disabled:opacity-60 text-[#11131A] text-[16px] font-bold transition-all cursor-pointer"
+            className="mt-6 w-full py-4 px-5 rounded-full bg-[#65DCD5] hover:bg-[#D9FFF4] disabled:opacity-60 text-[#321E48] text-[16px] font-extrabold shadow-lg transition-all cursor-pointer"
           >
             {submitting ? 'Activating Plan...' : ctaLabel}
           </button>
 
           {/* Footer Links */}
-          <div className="mt-4 flex items-center justify-center gap-2.5 text-[13px] text-[#8E95A9]">
+          <div className="mt-4 flex items-center justify-center gap-2.5 text-[13px] text-[#D9FFF4]/80">
             <button
               type="button"
               onClick={() => void handleRestore()}
               disabled={restoring}
-              className="hover:text-white cursor-pointer"
+              className="hover:text-[#65DCD5] cursor-pointer"
             >
               {restoring ? 'Restoring...' : 'Restore'}
             </button>
-            <span className="text-[#5C6378]">·</span>
+            <span className="text-[#65DCD5]/50">·</span>
             {config.termsUrl ? (
               <a
                 href={config.termsUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-white"
+                className="hover:text-[#65DCD5]"
               >
                 Terms
               </a>
             ) : (
               <span>Terms</span>
             )}
-            <span className="text-[#5C6378]">·</span>
+            <span className="text-[#65DCD5]/50">·</span>
             {config.privacyUrl ? (
               <a
                 href={config.privacyUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="hover:text-white"
+                className="hover:text-[#65DCD5]"
               >
                 Privacy
               </a>
@@ -493,7 +497,7 @@ export const BillingPage: React.FC = () => {
             )}
           </div>
 
-          <p className="mt-3 text-center text-[11.5px] leading-relaxed text-[#6E758C] px-2">
+          <p className="mt-3 text-center text-[11.5px] leading-relaxed text-[#D9FFF4]/65 px-2">
             {config.disclaimerText}
           </p>
         </div>
@@ -501,16 +505,16 @@ export const BillingPage: React.FC = () => {
         {/* Right 5 cols: Active Subscription & Plan Details */}
         <div className="lg:col-span-5 space-y-5">
           {/* Active Subscription Card */}
-          <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 space-y-4">
+          <div className="rounded-3xl border border-[#43637E]/25 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+              <h3 className="font-headline-sm text-headline-sm font-bold text-[#321E48]">
                 Current Subscription
               </h3>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-caption-xs font-bold uppercase ${
+                className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase border ${
                   activeSub?.status === 'active'
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : 'bg-surface-container-high text-secondary'
+                    ? 'bg-[#D9FFF4] text-[#321E48] border-[#65DCD5]/55'
+                    : 'bg-[#43637E]/10 text-[#43637E] border-[#43637E]/20'
                 }`}
               >
                 {activeSub?.status === 'active' ? 'Active' : 'Free Tier'}
@@ -518,34 +522,34 @@ export const BillingPage: React.FC = () => {
             </div>
 
             {activeSub ? (
-              <div className="space-y-2 text-body-sm">
+              <div className="space-y-2.5 text-body-sm">
                 <div className="flex justify-between">
-                  <span className="text-secondary">Plan</span>
-                  <span className="font-semibold text-on-surface">{activeSub.planName}</span>
+                  <span className="text-[#43637E]">Plan</span>
+                  <span className="font-bold text-[#321E48]">{activeSub.planName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-secondary">Billing Cycle</span>
-                  <span className="font-medium text-on-surface capitalize">
+                  <span className="text-[#43637E]">Billing Cycle</span>
+                  <span className="font-semibold text-[#321E48] capitalize">
                     {activeSub.billingCycle === 'one_time' ? 'Lifetime (One-time)' : activeSub.billingCycle}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-secondary">Price</span>
-                  <span className="font-semibold text-on-surface">
+                  <span className="text-[#43637E]">Price</span>
+                  <span className="font-bold text-[#321E48]">
                     {formatPrice(activeSub.currencySymbol || '₹', activeSub.amount)}
                   </span>
                 </div>
                 {activeSub.expiresAt ? (
                   <div className="flex justify-between">
-                    <span className="text-secondary">Renews / Expires</span>
-                    <span className="font-medium text-on-surface">
+                    <span className="text-[#43637E]">Renews / Expires</span>
+                    <span className="font-semibold text-[#321E48]">
                       {new Date(activeSub.expiresAt).toLocaleDateString()}
                     </span>
                   </div>
                 ) : null}
               </div>
             ) : (
-              <p className="text-body-sm text-secondary">
+              <p className="text-body-sm text-[#43637E]">
                 Select any plan on the left and click Continue to activate or upgrade your account.
               </p>
             )}
@@ -553,28 +557,28 @@ export const BillingPage: React.FC = () => {
 
           {/* Workspace Usage Card */}
           {billingState?.usage ? (
-            <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 space-y-3">
-              <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+            <div className="rounded-3xl border border-[#43637E]/25 bg-white p-6 shadow-sm space-y-3.5">
+              <h3 className="font-headline-sm text-headline-sm font-bold text-[#321E48]">
                 Workspace Usage
               </h3>
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-xl bg-surface-container-low p-3 border border-outline-variant/40">
-                  <div className="text-headline-sm font-bold text-on-surface">{domainsCount}</div>
-                  <div className="text-caption-xs text-secondary mt-0.5">
+                <div className="rounded-2xl bg-[#D9FFF4]/45 p-3.5 border border-[#65DCD5]/40">
+                  <div className="text-headline-sm font-bold text-[#321E48]">{domainsCount}</div>
+                  <div className="text-caption-xs text-[#43637E] font-medium mt-0.5">
                     Domains{activeLimit ? ` / ${activeLimit}` : ''}
                   </div>
                 </div>
-                <div className="rounded-xl bg-surface-container-low p-3 border border-outline-variant/40">
-                  <div className="text-headline-sm font-bold text-on-surface">
+                <div className="rounded-2xl bg-[#D9FFF4]/45 p-3.5 border border-[#65DCD5]/40">
+                  <div className="text-headline-sm font-bold text-[#321E48]">
                     {billingState.usage.serversCount}
                   </div>
-                  <div className="text-caption-xs text-secondary mt-0.5">Servers</div>
+                  <div className="text-caption-xs text-[#43637E] font-medium mt-0.5">Servers</div>
                 </div>
-                <div className="rounded-xl bg-surface-container-low p-3 border border-outline-variant/40">
-                  <div className="text-headline-sm font-bold text-on-surface">
+                <div className="rounded-2xl bg-[#D9FFF4]/45 p-3.5 border border-[#65DCD5]/40">
+                  <div className="text-headline-sm font-bold text-[#321E48]">
                     {billingState.usage.workspacesCount}
                   </div>
-                  <div className="text-caption-xs text-secondary mt-0.5">Workspaces</div>
+                  <div className="text-caption-xs text-[#43637E] font-medium mt-0.5">Workspaces</div>
                 </div>
               </div>
             </div>
@@ -582,23 +586,23 @@ export const BillingPage: React.FC = () => {
 
           {/* Selected Plan Features */}
           {selectedPlan ? (
-            <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+            <div className="rounded-3xl border border-[#43637E]/25 bg-white p-6 shadow-sm space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-headline-sm text-headline-sm font-bold text-[#321E48]">
                   Included in {selectedPlan.name}
                 </h3>
                 {selectedPlan.domainLimit ? (
-                  <span className="text-caption-xs font-mono font-semibold text-primary">
+                  <span className="rounded-full bg-[#D9FFF4] border border-[#65DCD5]/45 px-2.5 py-0.5 text-caption-xs font-mono font-bold text-[#321E48]">
                     Up to {selectedPlan.domainLimit} domains
                   </span>
                 ) : null}
               </div>
 
               {selectedPlan.features && selectedPlan.features.length > 0 ? (
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {selectedPlan.features.map((feat, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-body-sm text-secondary">
-                      <span className="material-symbols-outlined text-[18px] text-emerald-500 shrink-0 mt-0.5">
+                    <li key={idx} className="flex items-start gap-2.5 text-body-sm text-[#43637E]">
+                      <span className="material-symbols-outlined text-[18px] text-[#321E48] shrink-0 mt-0.5">
                         check_circle
                       </span>
                       <span>{feat}</span>
@@ -606,7 +610,7 @@ export const BillingPage: React.FC = () => {
                   ))}
                 </ul>
               ) : (
-                <p className="text-body-sm text-secondary">{selectedPlan.subtitle}</p>
+                <p className="text-body-sm text-[#43637E]">{selectedPlan.subtitle}</p>
               )}
             </div>
           ) : null}

@@ -226,7 +226,7 @@ export default function LoginScreen() {
               )}
             </TouchableOpacity>
 
-            {/* Google Sign-In */}
+            {/* Temporarily disabled: Google Sign-In
             <View style={styles.orRow}>
               <View style={styles.orLine} />
               <Text style={styles.orText}>OR</Text>
@@ -248,6 +248,7 @@ export default function LoginScreen() {
                 </>
               )}
             </TouchableOpacity>
+            */}
           </View>
 
           {/* Footer Link */}
