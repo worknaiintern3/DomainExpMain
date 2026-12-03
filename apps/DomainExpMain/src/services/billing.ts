@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -175,6 +175,88 @@ export async function getRazorpayOrderStatus(orderId: string): Promise<{
   hasActivePlan: boolean;
 }> {
   return apiGet(`/billing/razorpay/order-status/${encodeURIComponent(orderId)}`);
+}
+
+export function hasNativeRazorpaySdk(): boolean {
+  if (Platform.OS === 'web') return false;
+  try {
+    if (TurboModuleRegistry?.get?.('RNRazorpayCheckout')) {
+      return true;
+    }
+  } catch {}
+  return Boolean(NativeModules?.RNRazorpayCheckout);
+}
+
+export async function startNativeRazorpaySdkCheckout(
+  order: RazorpayOrderResponse,
+): Promise<{
+  paid: boolean;
+  cancelled?: boolean;
+  message: string;
+}> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const mod = require('react-native-razorpay');
+  const RazorpayCheckout = mod?.default ?? mod;
+  if (!RazorpayCheckout?.open) {
+    throw new Error('Razorpay native SDK is unavailable in this build.');
+  }
+
+  try {
+    const data = await RazorpayCheckout.open({
+      key: order.keyId,
+      amount: String(order.amount),
+      currency: order.currency,
+      name: 'DomainExpert',
+      description: `${order.planName} Plan`,
+      order_id: order.orderId,
+      prefill: {
+        name: order.prefill?.name || 'DomainExpert User',
+        email: order.prefill?.email || '',
+      },
+      theme: { color: '#65DCD5' },
+    });
+
+    const verified = await verifyRazorpayPayment({
+      razorpay_order_id: data.razorpay_order_id || order.orderId,
+      razorpay_payment_id: data.razorpay_payment_id,
+      razorpay_signature: data.razorpay_signature,
+    });
+    return {
+      paid: true,
+      message: verified.message || `Activated ${order.planName}.`,
+    };
+  } catch (err: any) {
+    const statusCheck = await getRazorpayOrderStatus(order.orderId).catch(() => null);
+    if (statusCheck?.hasActivePlan || statusCheck?.status === 'paid') {
+      notifyBillingUpdated();
+      return {
+        paid: true,
+        message: `Payment verified! ${order.planName} plan is now active.`,
+      };
+    }
+
+    const code = err?.code;
+    const rawDesc =
+      typeof err?.description === 'string'
+        ? err.description
+        : typeof err?.message === 'string'
+          ? err.message
+          : '';
+    const isCancelled =
+      code === 0 ||
+      code === 2 ||
+      /cancel|dismiss|back/i.test(rawDesc);
+
+    if (isCancelled) {
+      return {
+        paid: false,
+        cancelled: true,
+        message: 'Payment checkout was cancelled.',
+      };
+    }
+
+    throw new Error(rawDesc || 'Razorpay payment failed. Please try again.');
+  }
 }
 
 export function buildMobileRazorpayCheckoutSession(order: RazorpayOrderResponse): {

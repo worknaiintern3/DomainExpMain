@@ -22,10 +22,12 @@ import {
   createRazorpayOrder,
   fetchBillingPlans,
   fetchMyBillingState,
+  hasNativeRazorpaySdk,
   notifyBillingUpdated,
   renewFreeTrial,
   restoreBillingPurchases,
   startMobileRazorpayCheckout,
+  startNativeRazorpaySdkCheckout,
   verifyMobileRazorpayOrderResult,
 } from '../services/billing';
 import { resetToLiveApiUrl } from '../services/api';
@@ -196,6 +198,13 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
       const order = await createRazorpayOrder(selectedPlan.id, cycle);
       if (Platform.OS === 'web') {
         const result = await startMobileRazorpayCheckout(order);
+        await handleCheckoutResult(result, selectedPlan.name);
+        setSubmitting(false);
+        return;
+      }
+
+      if (hasNativeRazorpaySdk()) {
+        const result = await startNativeRazorpaySdkCheckout(order);
         await handleCheckoutResult(result, selectedPlan.name);
         setSubmitting(false);
         return;
