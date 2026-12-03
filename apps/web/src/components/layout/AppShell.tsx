@@ -26,7 +26,7 @@ export const AppShell: React.FC = () => {
       <Sidebar mobileOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
       {/* Main Workspace Frame */}
-      <div className={`flex-1 min-w-0 flex flex-col min-h-screen bg-background ${sidebarCollapsed ? 'md:pl-[4.25rem]' : 'md:pl-sidebar-width'}`}>
+      <div className={`flex-1 min-w-0 flex flex-col min-h-screen bg-background transition-all duration-200 ${sidebarCollapsed ? 'md:pl-[4.5rem]' : 'md:pl-sidebar-width'}`}>
         {/* Persistent Global Header (3.5rem height) */}
         <GlobalHeader sidebarCollapsed={sidebarCollapsed} onOpenMenu={() => setMobileMenuOpen(true)} />
 

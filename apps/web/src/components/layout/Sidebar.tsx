@@ -3,7 +3,8 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { getMobileAdminConfig } from '@/api/mobile-admin';
 import { useAuth } from '@/auth/AuthContext';
 import {
-  readSidebarManuallyCollapsed,
+  loadAppearancePreferences,
+  saveAppearancePreferences,
   setSidebarManuallyCollapsed,
   useSidebarCollapsed,
   useSidebarPreference,
@@ -66,7 +67,17 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onClose?: () => void }> =
   const userLabel = savedName || user?.displayName?.trim() || user?.email || 'Signed-in user';
   const workspaceLabel = preferencesStatus === 'ready' ? general.workspaceName : 'Personal workspace';
   const sidebarPref = useSidebarPreference();
-  const rememberMode = sidebarPref === 'remember';
+
+  const toggleSidebar = () => {
+    const nextCollapsed = !collapsed;
+    if (sidebarPref !== 'remember') {
+      saveAppearancePreferences({
+        ...loadAppearancePreferences(),
+        sidebar: 'remember',
+      });
+    }
+    setSidebarManuallyCollapsed(nextCollapsed);
+  };
 
   const [counts, setCounts] = useState<{
     domains: number;
@@ -137,71 +148,102 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onClose?: () => void }> =
 
   return (
     <aside
-      className={`fixed left-0 top-0 h-full text-on-surface z-50 flex flex-col justify-between select-none border-r border-outline-variant shadow-micro transition-transform duration-200 ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${
-        compact ? 'w-[min(20rem,86vw)] md:w-[4.25rem] bg-surface-container-lowest' : 'w-[min(20rem,86vw)] md:w-sidebar-width bg-surface-container-lowest'
+      className={`fixed left-0 top-0 h-full text-[#D9FFF4] z-50 flex flex-col justify-between select-none border-r border-[#65DCD5]/20 shadow-[8px_0_32px_rgba(20,12,32,0.22)] transition-all duration-200 ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${
+        compact ? 'w-[min(20rem,86vw)] md:w-[4.5rem]' : 'w-[min(20rem,86vw)] md:w-sidebar-width'
       }`}
+      style={{
+        background: 'linear-gradient(180deg, #321E48 0%, #2B244B 52%, #24364E 100%)',
+      }}
       aria-label="Sidebar navigation"
     >
-      <div className="flex flex-col min-h-0">
-        <div className={`h-header-height flex items-center gap-unit-md border-b border-outline-variant/60 ${compact ? 'justify-center px-0' : 'px-unit-lg'}`}>
-          <img
-            src="/logo.png"
-            alt="DomainPulse"
-            className="w-8 h-8 rounded-lg object-cover shadow-micro shrink-0 border border-outline-variant/30"
-          />
-          {!compact && <span className="font-headline-sm text-headline-sm text-on-surface tracking-tight font-semibold">DomainExpert</span>}
-          {mobileOpen && <button aria-label="Close navigation" className="ml-auto rounded-lg p-1 text-secondary hover:bg-surface-container md:hidden" onClick={onClose} type="button"><span className="material-symbols-outlined">close</span></button>}
+      <div className="flex flex-col min-h-0 flex-1">
+        <div className={`h-header-height flex items-center gap-unit-sm border-b border-[#65DCD5]/15 shrink-0 ${compact ? 'justify-center px-2' : 'justify-between px-unit-lg'}`}>
+          <div className="flex items-center gap-unit-md min-w-0">
+            <img
+              src="/logo.png"
+              alt="DomainPulse"
+              className="w-8 h-8 rounded-xl object-cover shadow-micro shrink-0 border border-[#65DCD5]/35"
+            />
+            {!compact && (
+              <span className="font-headline-sm text-headline-sm text-white tracking-tight font-semibold truncate">
+                DomainExpert
+              </span>
+            )}
+          </div>
+          {!compact && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Close sidebar"
+              title="Collapse sidebar"
+              className="hidden md:flex w-8 h-8 rounded-lg text-[#D9FFF4]/70 hover:text-[#D9FFF4] hover:bg-white/10 border border-transparent hover:border-[#65DCD5]/25 items-center justify-center transition-colors shrink-0 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+            </button>
+          )}
+          {mobileOpen && (
+            <button
+              aria-label="Close navigation"
+              className="ml-auto rounded-lg p-1.5 text-[#D9FFF4]/80 hover:bg-white/10 hover:text-white md:hidden"
+              onClick={onClose}
+              type="button"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          )}
         </div>
+
+        {compact && (
+          <div className="hidden md:flex justify-center pt-2.5 pb-1">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Open sidebar"
+              title="Expand sidebar"
+              className="w-9 h-9 rounded-xl bg-white/[0.06] text-[#65DCD5] hover:bg-[#65DCD5]/20 hover:text-[#D9FFF4] border border-[#65DCD5]/25 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+            </button>
+          </div>
+        )}
 
         {!compact && (
         <div className="px-unit-md pt-unit-sm pb-unit-2xs">
-          <div className="flex items-center px-unit-sm py-unit-xs rounded-lg bg-surface-container-low text-secondary border border-outline-variant/60">
+          <div className="flex items-center justify-between px-unit-sm py-2 rounded-xl bg-white/[0.06] border border-[#65DCD5]/20 backdrop-blur-sm">
             <div className="flex items-center gap-unit-xs min-w-0">
-              <span className="material-symbols-outlined text-[18px] text-primary">person</span>
-              <span className="font-label-md text-label-md text-on-surface font-medium truncate">{workspaceLabel}</span>
+              <span className="material-symbols-outlined text-[18px] text-[#65DCD5]">person</span>
+              <span className="font-label-md text-label-md text-[#D9FFF4] font-medium truncate">{workspaceLabel}</span>
             </div>
+            <span className="w-2 h-2 rounded-full bg-[#65DCD5] shadow-[0_0_8px_#65DCD5] shrink-0" />
           </div>
         </div>
         )}
 
-        <nav className={`flex flex-col gap-unit-2xs mt-unit-xs overflow-y-auto max-h-[calc(100vh-18rem)] py-1 ${compact ? 'px-unit-xs items-center' : 'px-unit-md'}`} aria-label="Main navigation">
+        <nav className={`flex flex-col gap-1 mt-unit-xs overflow-y-auto flex-1 py-1.5 ${compact ? 'px-unit-xs items-center' : 'px-unit-md'}`} aria-label="Main navigation">
           {navItems.map((item) => <SidebarItem key={item.id} item={item} collapsed={compact} onNavigate={onClose} />)}
-          {rememberMode && (
-            <button
-              type="button"
-              onClick={() => setSidebarManuallyCollapsed(!readSidebarManuallyCollapsed())}
-              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="mt-unit-xs w-8 h-8 rounded-lg text-secondary hover:bg-surface-container-low hover:text-on-surface transition-colors shrink-0 flex items-center justify-center cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">
-                {compact ? 'chevron_right' : 'chevron_left'}
-              </span>
-            </button>
-          )}
         </nav>
       </div>
 
-      <div className={`flex flex-col gap-unit-xs pb-unit-md pt-unit-xs border-t border-outline-variant/60 bg-surface-container-lowest shrink-0 ${compact ? 'px-unit-xs items-center' : 'px-unit-md'}`}>
-        <nav className={`flex flex-col gap-unit-2xs ${compact ? 'items-center' : ''}`} aria-label="Secondary navigation">
+      <div className={`flex flex-col gap-1 pb-unit-md pt-unit-xs border-t border-[#65DCD5]/15 bg-[#1F1A36]/60 backdrop-blur-sm shrink-0 ${compact ? 'px-unit-xs items-center' : 'px-unit-md'}`}>
+        <nav className={`flex flex-col gap-1 ${compact ? 'items-center' : ''}`} aria-label="Secondary navigation">
           {mobileAdmin && <SidebarItem item={{ id: 'mobile-admin', label: 'Mobile App Admin', path: '/mobile-admin', icon: 'admin_panel_settings' }} collapsed={compact} onNavigate={onClose} />}
           {BOTTOM_NAV_ITEMS.map((item) => <SidebarItem key={item.id} item={item} collapsed={compact} onNavigate={onClose} />)}
         </nav>
 
-        <div className={`flex items-center rounded-lg bg-surface-container-low mt-unit-xs border border-outline-variant/60 ${compact ? 'flex-col gap-unit-2xs p-unit-xs' : 'justify-between p-unit-sm'}`}>
+        <div className={`flex items-center rounded-xl bg-white/[0.06] mt-unit-xs border border-[#65DCD5]/20 ${compact ? 'flex-col gap-unit-2xs p-unit-xs' : 'justify-between p-2.5'}`}>
           <div className="flex items-center gap-unit-sm min-w-0">
-            <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary font-mono text-caption-xs font-semibold shadow-micro">{initialsFor(userLabel)}</div>
+            <div className="w-8 h-8 rounded-full bg-[#65DCD5]/20 border border-[#65DCD5]/40 flex items-center justify-center shrink-0 text-[#D9FFF4] font-mono text-caption-xs font-semibold shadow-micro">{initialsFor(userLabel)}</div>
             {!compact && (
             <div className="flex flex-col min-w-0">
-              <span className="font-label-md text-label-md text-on-surface font-semibold truncate">{userLabel}</span>
-              <span className="font-caption-xs text-caption-xs text-secondary truncate">{workspaceLabel}</span>
+              <span className="font-label-md text-label-md text-white font-semibold truncate">{userLabel}</span>
+              <span className="font-caption-xs text-caption-xs text-[#D9FFF4]/65 truncate">{workspaceLabel}</span>
             </div>
             )}
           </div>
           <button
             type="button"
             onClick={() => void logout()}
-            className="w-8 h-8 rounded-lg text-secondary hover:text-error hover:bg-surface-container flex items-center justify-center transition-colors shrink-0"
+            className="w-8 h-8 rounded-lg text-[#D9FFF4]/70 hover:text-[#D9FFF4] hover:bg-white/10 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             aria-label="Sign out"
             title="Sign out"
           >

@@ -2,6 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useAuth } from '@/auth/AuthContext';
+import {
+  loadAppearancePreferences,
+  saveAppearancePreferences,
+  setSidebarManuallyCollapsed,
+  useSidebarPreference,
+} from '@/lib/appearance';
 import { GlobalSearchModal } from './GlobalSearchModal';
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -40,6 +46,18 @@ export const GlobalHeader: React.FC<{ onOpenMenu?: () => void; sidebarCollapsed?
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
+  const sidebarPref = useSidebarPreference();
+
+  const toggleDesktopSidebar = () => {
+    const nextCollapsed = !sidebarCollapsed;
+    if (sidebarPref !== 'remember') {
+      saveAppearancePreferences({
+        ...loadAppearancePreferences(),
+        sidebar: 'remember',
+      });
+    }
+    setSidebarManuallyCollapsed(nextCollapsed);
+  };
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -60,11 +78,22 @@ export const GlobalHeader: React.FC<{ onOpenMenu?: () => void; sidebarCollapsed?
   return (
     <>
       <header
-        className={`fixed top-0 right-0 h-header-height bg-surface-container-lowest/90 backdrop-blur-xl border-b border-outline-variant shadow-micro z-40 px-unit-md sm:px-unit-xl flex items-center justify-between gap-unit-sm md:gap-unit-lg ${sidebarCollapsed ? 'left-0 md:left-[4.25rem]' : 'left-0 md:left-sidebar-width'}`}
+        className={`fixed top-0 right-0 h-header-height bg-surface-container-lowest/90 backdrop-blur-xl border-b border-outline-variant shadow-micro z-40 px-unit-md sm:px-unit-xl flex items-center justify-between gap-unit-sm md:gap-unit-lg transition-all duration-200 ${sidebarCollapsed ? 'left-0 md:left-[4.5rem]' : 'left-0 md:left-sidebar-width'}`}
         aria-label="Application header"
       >
         <div className="flex items-center gap-unit-xs min-w-0">
           <button aria-label="Open navigation" className="mr-unit-xs flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-outline-variant text-secondary hover:bg-surface-container md:hidden" onClick={onOpenMenu} type="button"><span className="material-symbols-outlined">menu</span></button>
+          <button
+            aria-label={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+            title={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+            className="mr-unit-xs hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-outline-variant/80 text-secondary hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer"
+            onClick={toggleDesktopSidebar}
+            type="button"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {sidebarCollapsed ? 'menu' : 'menu_open'}
+            </span>
+          </button>
           <span className="font-caption-xs text-caption-xs text-secondary font-medium select-none">DomainPulse</span>
           <span className="text-outline-variant text-[13px] select-none">/</span>
           <span className="font-label-md text-label-md text-on-surface font-semibold truncate">

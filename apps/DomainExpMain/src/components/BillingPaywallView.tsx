@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +17,8 @@ import {
   type BillingPlan,
   type BillingSubscriptionItem,
   type FreeTrialState,
+  type RazorpayOrderResponse,
+  buildMobileRazorpayCheckoutSession,
   createRazorpayOrder,
   fetchBillingPlans,
   fetchMyBillingState,
@@ -23,8 +26,10 @@ import {
   renewFreeTrial,
   restoreBillingPurchases,
   startMobileRazorpayCheckout,
+  verifyMobileRazorpayOrderResult,
 } from '../services/billing';
 import { resetToLiveApiUrl } from '../services/api';
+import { RazorpayCheckoutModal } from './RazorpayCheckoutModal';
 
 interface BillingPaywallViewProps {
   onClose: () => void;
@@ -73,6 +78,12 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
   const [billingCycleTab, setBillingCycleTab] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
+  const [checkoutSession, setCheckoutSession] = useState<{
+    order: RazorpayOrderResponse;
+    checkoutUrl: string;
+    redirectUrl: string;
+    planName: string;
+  } | null>(null);
 
   const loadPaywallData = useCallback(async () => {
     setLoading(true);
@@ -146,15 +157,11 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
     return `Continue — ${selectedPlan.name}, ${formatPrice(selectedPlan.currencySymbol, price)}${suffix}`;
   }, [selectedPlan, billingCycleTab]);
 
-  const handleContinue = async () => {
-    if (!selectedPlan || submitting) return;
-    const cycle: BillingCycle =
-      selectedPlan.planType === 'one_time' ? 'one_time' : billingCycleTab;
-
-    setSubmitting(true);
-    try {
-      const order = await createRazorpayOrder(selectedPlan.id, cycle);
-      const result = await startMobileRazorpayCheckout(order);
+  const handleCheckoutResult = useCallback(
+    async (
+      result: { paid: boolean; cancelled?: boolean; message: string },
+      planName: string,
+    ) => {
       if (result.paid) {
         const refreshed = await fetchMyBillingState().catch(() => null);
         if (refreshed?.activeSubscription) {
@@ -164,7 +171,7 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
         notifyBillingUpdated();
         onNotify(
           'Payment Successful',
-          result.message || `Activated ${selectedPlan.name} plan.`,
+          result.message || `Activated ${planName} plan.`,
           'success',
         );
         onClose();
@@ -175,16 +182,68 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
           'info',
         );
       }
+    },
+    [onClose, onNotify, onSubscriptionChanged],
+  );
+
+  const handleContinue = async () => {
+    if (!selectedPlan || submitting) return;
+    const cycle: BillingCycle =
+      selectedPlan.planType === 'one_time' ? 'one_time' : billingCycleTab;
+
+    setSubmitting(true);
+    try {
+      const order = await createRazorpayOrder(selectedPlan.id, cycle);
+      if (Platform.OS === 'web') {
+        const result = await startMobileRazorpayCheckout(order);
+        await handleCheckoutResult(result, selectedPlan.name);
+        setSubmitting(false);
+        return;
+      }
+
+      const { checkoutPageUrl, redirectUrl } = buildMobileRazorpayCheckoutSession(order);
+      setCheckoutSession({
+        order,
+        checkoutUrl: checkoutPageUrl,
+        redirectUrl,
+        planName: selectedPlan.name,
+      });
     } catch (err: any) {
+      setSubmitting(false);
       onNotify(
         'Payment Error',
         err?.message || 'Could not start Razorpay checkout. Please try again.',
         'error',
       );
-    } finally {
-      setSubmitting(false);
     }
   };
+
+  const handleInAppCheckoutComplete = useCallback(
+    async ({ cancelled, callbackUrl }: { cancelled: boolean; callbackUrl?: string }) => {
+      const session = checkoutSession;
+      setCheckoutSession(null);
+      if (!session) {
+        setSubmitting(false);
+        return;
+      }
+      try {
+        const result = await verifyMobileRazorpayOrderResult(session.order, {
+          cancelled,
+          callbackUrl,
+        });
+        await handleCheckoutResult(result, session.planName);
+      } catch (err: any) {
+        onNotify(
+          'Payment Error',
+          err?.message || 'Unable to verify payment status. Please try again.',
+          'error',
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [checkoutSession, handleCheckoutResult, onNotify],
+  );
 
   const handleRestore = async () => {
     if (restoring) return;
@@ -521,6 +580,13 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
         {/* Legal Disclaimer */}
         <Text style={paywallStyles.disclaimerText}>{config.disclaimerText}</Text>
       </ScrollView>
+
+      <RazorpayCheckoutModal
+        order={checkoutSession?.order ?? null}
+        checkoutUrl={checkoutSession?.checkoutUrl ?? null}
+        redirectUrl={checkoutSession?.redirectUrl ?? null}
+        onComplete={(res) => void handleInAppCheckoutComplete(res)}
+      />
     </View>
   );
 };

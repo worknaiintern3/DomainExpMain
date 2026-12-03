@@ -177,13 +177,10 @@ export async function getRazorpayOrderStatus(orderId: string): Promise<{
   return apiGet(`/billing/razorpay/order-status/${encodeURIComponent(orderId)}`);
 }
 
-export async function startMobileRazorpayCheckout(
-  order: RazorpayOrderResponse,
-): Promise<{
-  paid: boolean;
-  cancelled?: boolean;
-  message: string;
-}> {
+export function buildMobileRazorpayCheckoutSession(order: RazorpayOrderResponse): {
+  checkoutPageUrl: string;
+  redirectUrl: string;
+} {
   const apiBase = getEffectiveApiUrl();
   const redirectUrl = Linking.createURL('billing-callback');
   const checkoutPageUrl =
@@ -191,6 +188,49 @@ export async function startMobileRazorpayCheckout(
     `?orderId=${encodeURIComponent(order.orderId)}` +
     `&token=${encodeURIComponent(order.checkoutToken)}` +
     `&redirectUrl=${encodeURIComponent(redirectUrl)}`;
+  return { checkoutPageUrl, redirectUrl };
+}
+
+export async function verifyMobileRazorpayOrderResult(
+  order: RazorpayOrderResponse,
+  options?: { cancelled?: boolean; callbackUrl?: string },
+): Promise<{
+  paid: boolean;
+  cancelled?: boolean;
+  message: string;
+}> {
+  // Always check authoritative backend order status once checkout closes
+  const statusCheck = await getRazorpayOrderStatus(order.orderId).catch(() => null);
+  if (statusCheck?.hasActivePlan || statusCheck?.status === 'paid') {
+    notifyBillingUpdated();
+    return {
+      paid: true,
+      message: `Payment verified! ${order.planName} plan is now active.`,
+    };
+  }
+
+  if (options?.cancelled || options?.callbackUrl?.includes('status=cancelled')) {
+    return {
+      paid: false,
+      cancelled: true,
+      message: 'Payment checkout was cancelled.',
+    };
+  }
+
+  return {
+    paid: false,
+    message: 'Payment was not completed. Please try again.',
+  };
+}
+
+export async function startMobileRazorpayCheckout(
+  order: RazorpayOrderResponse,
+): Promise<{
+  paid: boolean;
+  cancelled?: boolean;
+  message: string;
+}> {
+  const { checkoutPageUrl, redirectUrl } = buildMobileRazorpayCheckoutSession(order);
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const scriptId = 'razorpay-checkout-js';
