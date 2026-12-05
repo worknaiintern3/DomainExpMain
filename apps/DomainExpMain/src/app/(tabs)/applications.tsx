@@ -1279,7 +1279,7 @@ export default function ApplicationsScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-          {activeSection === 'apps' && (
+          {activeSection === 'apps' && Platform.OS !== 'ios' && (
             <TouchableOpacity
               style={[
                 styles.addHeaderBtn,
@@ -1621,7 +1621,9 @@ export default function ApplicationsScreen() {
               <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
                 {searchQuery || appFilter !== 'All'
                   ? 'Try adjusting your search terms or filter selection.'
-                  : 'All your Google Play Console apps are managed in this view.'}
+                  : Platform.OS === 'ios'
+                    ? 'All your monitored applications are managed in this view.'
+                    : 'All your Google Play Console apps are managed in this view.'}
               </Text>
               <TouchableOpacity
                 style={[styles.primaryActionBtn, { backgroundColor: '#0284c7' }]}
@@ -1956,52 +1958,8 @@ export default function ApplicationsScreen() {
                 </View>
 
                 <View style={styles.sheetActionsList}>
-                  {/* Google Play Store Action Button */}
-                  <TouchableOpacity
-                    style={[
-                      styles.sheetActionItem,
-                      {
-                        backgroundColor: isDark ? '#111c3a' : '#ffffff',
-                        borderColor: isDark ? '#1e293b' : '#e2e8f0',
-                      },
-                    ]}
-                    onPress={() => {
-                      const targetUrl =
-                        selectedAppMenu.playStoreUrl ||
-                        (selectedAppMenu.packageId
-                          ? `https://play.google.com/store/apps/details?id=${selectedAppMenu.packageId}`
-                          : `https://play.google.com/store/search?q=${encodeURIComponent(selectedAppMenu.name)}&c=apps`);
-                      handleOpenUrl(targetUrl);
-                      setSelectedAppMenu(null);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View
-                      style={[
-                        styles.actionIconBadge,
-                        {
-                          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#ffffff',
-                          borderColor: isDark ? '#334155' : '#e2e8f0',
-                          borderWidth: 1,
-                        },
-                      ]}
-                    >
-                      <GooglePlayStoreIcon size={22} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.sheetActionTitle, { color: colors.text }]}>Open in Google Play Store</Text>
-                      <Text style={[styles.sheetActionSub, { color: colors.textMuted }]} numberOfLines={1}>
-                        {selectedAppMenu.playStoreUrl ||
-                          (selectedAppMenu.packageId
-                            ? `https://play.google.com/store/apps/details?id=${selectedAppMenu.packageId}`
-                            : `Search Google Play for ${selectedAppMenu.name}`)}
-                      </Text>
-                    </View>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#0284c7', marginLeft: 4 }}>↗</Text>
-                  </TouchableOpacity>
-
-                  {/* Web Application / Healthcheck URL if available */}
-                  {selectedAppMenu.url && (
+                  {/* Google Play Store Action Button (Android/Web only) */}
+                  {Platform.OS !== 'ios' && (
                     <TouchableOpacity
                       style={[
                         styles.sheetActionItem,
@@ -2011,18 +1969,35 @@ export default function ApplicationsScreen() {
                         },
                       ]}
                       onPress={() => {
-                        handleOpenWebsiteDirect(selectedAppMenu.url!);
+                        const targetUrl =
+                          selectedAppMenu.playStoreUrl ||
+                          (selectedAppMenu.packageId
+                            ? `https://play.google.com/store/apps/details?id=${selectedAppMenu.packageId}`
+                            : `https://play.google.com/store/search?q=${encodeURIComponent(selectedAppMenu.name)}&c=apps`);
+                        handleOpenUrl(targetUrl);
                         setSelectedAppMenu(null);
                       }}
                       activeOpacity={0.7}
                     >
-                      <View style={[styles.actionIconBadge, { backgroundColor: 'rgba(2, 132, 199, 0.15)' }]}>
-                        <Ionicons name="globe-outline" size={18} color="#0284c7" />
+                      <View
+                        style={[
+                          styles.actionIconBadge,
+                          {
+                            backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#ffffff',
+                            borderColor: isDark ? '#334155' : '#e2e8f0',
+                            borderWidth: 1,
+                          },
+                        ]}
+                      >
+                        <GooglePlayStoreIcon size={22} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.sheetActionTitle, { color: colors.text }]}>Open Web Application</Text>
+                        <Text style={[styles.sheetActionTitle, { color: colors.text }]}>Open in Google Play Store</Text>
                         <Text style={[styles.sheetActionSub, { color: colors.textMuted }]} numberOfLines={1}>
-                          {selectedAppMenu.url}
+                          {selectedAppMenu.playStoreUrl ||
+                            (selectedAppMenu.packageId
+                              ? `https://play.google.com/store/apps/details?id=${selectedAppMenu.packageId}`
+                              : `Search Google Play for ${selectedAppMenu.name}`)}
                         </Text>
                       </View>
                       <Text style={{ fontSize: 16, fontWeight: '700', color: '#0284c7', marginLeft: 4 }}>↗</Text>

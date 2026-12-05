@@ -544,7 +544,7 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
           </>
         )}
 
-        {razorpayConfigured === false ? (
+        {Platform.OS !== 'ios' && razorpayConfigured === false ? (
           <View style={paywallStyles.warningBox}>
             <Text style={paywallStyles.warningText}>
               Razorpay payment gateway is not configured on this API server yet. Configure it in Admin Panel → Subscription & Billing or server env.
@@ -552,22 +552,57 @@ export const BillingPaywallView: React.FC<BillingPaywallViewProps> = ({
           </View>
         ) : null}
 
-        {/* Continue CTA Button */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          disabled={loading || !selectedPlan || submitting}
-          onPress={() => void handleContinue()}
-          style={[
-            paywallStyles.ctaButton,
-            (loading || !selectedPlan || submitting) && { opacity: 0.65 },
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator size="small" color="#11131A" />
-          ) : (
-            <Text style={paywallStyles.ctaButtonText}>{ctaLabel}</Text>
-          )}
-        </TouchableOpacity>
+        {/* Continue CTA Button (Android & Web) / Account Sync (iOS) */}
+        {Platform.OS === 'ios' ? (
+          <>
+            <View
+              style={{
+                backgroundColor: 'rgba(101, 220, 213, 0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(101, 220, 213, 0.25)',
+                borderRadius: 14,
+                padding: 14,
+                marginTop: 14,
+                marginBottom: 8,
+              }}
+            >
+              <Text style={{ color: '#D9FFF4', fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 19 }}>
+                Your workspace plan and free trial status are synced automatically with your DomainExpert account.
+              </Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              disabled={loading || restoring}
+              onPress={() => void handleRestore()}
+              style={[
+                paywallStyles.ctaButton,
+                (loading || restoring) && { opacity: 0.65 },
+              ]}
+            >
+              {restoring ? (
+                <ActivityIndicator size="small" color="#11131A" />
+              ) : (
+                <Text style={paywallStyles.ctaButtonText}>Refresh Account Plan</Text>
+              )}
+            </TouchableOpacity>
+          </>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.9}
+            disabled={loading || !selectedPlan || submitting}
+            onPress={() => void handleContinue()}
+            style={[
+              paywallStyles.ctaButton,
+              (loading || !selectedPlan || submitting) && { opacity: 0.65 },
+            ]}
+          >
+            {submitting ? (
+              <ActivityIndicator size="small" color="#11131A" />
+            ) : (
+              <Text style={paywallStyles.ctaButtonText}>{ctaLabel}</Text>
+            )}
+          </TouchableOpacity>
+        )}
 
         {/* Restore . Terms . Privacy */}
         <View style={paywallStyles.footerLinksRow}>

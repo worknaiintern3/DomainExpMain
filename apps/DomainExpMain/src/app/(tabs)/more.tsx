@@ -3821,7 +3821,7 @@ export default function MoreScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {[
-                        { key: 'google-play', name: 'Google Play Console' },
+                        ...(Platform.OS !== 'ios' ? [{ key: 'google-play', name: 'Google Play Console' }] : []),
                         { key: 'hostinger', name: 'Hostinger' },
                         { key: 'cloudflare', name: 'Cloudflare' },
                         { key: 'godaddy', name: 'GoDaddy' },

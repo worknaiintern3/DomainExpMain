@@ -9,6 +9,7 @@ import {
   Image,
   ImageBackground,
   Linking,
+  Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -534,26 +535,28 @@ export default function DashboardScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 2, paddingBottom: 4, gap: 10 }}
       >
-        {/* Card 1: Google Play Console → Applications */}
-        <TouchableOpacity
-          style={[
-            styles.quickConnectCard,
-            { backgroundColor: isDark ? '#0a1628' : '#f0fdf4', borderColor: isDark ? '#1a2e4a' : '#bbf7d0' },
-          ]}
-          onPress={() => router.push('/(tabs)/applications')}
-          activeOpacity={0.82}
-        >
-          <View style={[styles.quickConnectIconBox, { backgroundColor: isDark ? '#112240' : '#dcfce7' }]}>
-            <Text style={{ fontSize: 20 }}>▶</Text>
-          </View>
-          <Text style={[styles.quickConnectTitle, { color: colors.text }]}>Play Console</Text>
-          <Text style={[styles.quickConnectSubtitle, { color: colors.textSecondary }]}>
-            Sync Android apps from your Google developer console
-          </Text>
-          <View style={[styles.quickConnectBtn, { backgroundColor: '#16a34a' }]}>
-            <Text style={styles.quickConnectBtnText}>Connect →</Text>
-          </View>
-        </TouchableOpacity>
+        {/* Card 1: Google Play Console → Applications (Android/Web only) */}
+        {Platform.OS !== 'ios' && (
+          <TouchableOpacity
+            style={[
+              styles.quickConnectCard,
+              { backgroundColor: isDark ? '#0a1628' : '#f0fdf4', borderColor: isDark ? '#1a2e4a' : '#bbf7d0' },
+            ]}
+            onPress={() => router.push('/(tabs)/applications')}
+            activeOpacity={0.82}
+          >
+            <View style={[styles.quickConnectIconBox, { backgroundColor: isDark ? '#112240' : '#dcfce7' }]}>
+              <Text style={{ fontSize: 20 }}>▶</Text>
+            </View>
+            <Text style={[styles.quickConnectTitle, { color: colors.text }]}>Play Console</Text>
+            <Text style={[styles.quickConnectSubtitle, { color: colors.textSecondary }]}>
+              Sync Android apps from your Google developer console
+            </Text>
+            <View style={[styles.quickConnectBtn, { backgroundColor: '#16a34a' }]}>
+              <Text style={styles.quickConnectBtnText}>Connect →</Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Card 2: Domain Registrar → Domains */}
         {(isFeatureEnabled('domains') || isFeatureEnabled('providers')) && (
