@@ -23,7 +23,7 @@ export const HelpHeader: React.FC<HelpHeaderProps> = ({
           </span>
         </div>
         <p className="font-body-sm text-body-sm text-secondary mt-unit-2xs max-w-3xl">
-          Learn how DomainPulse organizes portfolio data, interprets domain and infrastructure metadata, and helps troubleshoot common portfolio issues.
+          Learn how DomainExpert organizes portfolio data, interprets domain and infrastructure metadata, and helps troubleshoot common portfolio issues.
         </p>
       </div>
 

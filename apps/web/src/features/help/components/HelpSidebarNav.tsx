@@ -84,7 +84,7 @@ export const HelpSidebarNav: React.FC<HelpSidebarNavProps> = ({
           </span>
         </div>
         <p className="font-caption-xs text-caption-xs text-secondary leading-relaxed">
-          DomainPulse organizes portfolio inventory, relationship chains, and technical metadata. Live monitoring requires connected integrations.
+          DomainExpert organizes portfolio inventory, relationship chains, and technical metadata. Live monitoring requires connected integrations.
         </p>
       </div>
     </aside>
