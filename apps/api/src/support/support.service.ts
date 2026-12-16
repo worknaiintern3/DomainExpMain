@@ -80,7 +80,8 @@ export class SupportService {
     const now = new Date();
     const ticketId = randomUUID();
     const ticketNumber = this.generateTicketNumber();
-    const userEmail = user?.email ?? 'unknown@user';
+    const userEmail =
+      input.contactEmail?.trim() || user?.email || 'unknown@user';
     const userName = user?.displayName ?? userEmail.split('@')[0] ?? 'User';
 
     const ticket: SupportTicket = {

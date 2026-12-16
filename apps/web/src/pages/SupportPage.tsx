@@ -17,6 +17,7 @@ import {
   ProductMetadataFooter,
   HelpToast,
 } from '@/features/help';
+import { SupportTicketSection } from '@/features/help/components/SupportTicketSection';
 
 export const SupportPage: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<HelpCategory>('quick-start');
@@ -123,6 +124,7 @@ export const SupportPage: React.FC = () => {
             className="animate-help-tab-enter flex flex-col gap-unit-xl"
           >
             {renderActiveCategoryContent()}
+            <SupportTicketSection />
             <ProductMetadataFooter />
           </div>
         </div>

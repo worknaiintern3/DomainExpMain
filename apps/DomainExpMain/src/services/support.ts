@@ -32,6 +32,7 @@ export interface SupportTicketItem {
 }
 
 export interface CreateTicketPayload {
+  contactEmail?: string;
   subject: string;
   category: TicketCategory;
   priority: TicketPriority;

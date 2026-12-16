@@ -422,6 +422,7 @@ export default function MoreScreen() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Support & Raise Ticket State
+  const [supportEmail, setSupportEmail] = useState(user?.email ?? '');
   const [supportSubject, setSupportSubject] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
   const [ticketCategory, setTicketCategory] = useState<TicketCategory>('general');
@@ -1361,8 +1362,13 @@ export default function MoreScreen() {
   }, []);
 
   const handleSendSupport = async () => {
+    const cleanEmail = supportEmail.trim() || user?.email?.trim() || '';
     const cleanSubject = supportSubject.trim();
     const cleanMessage = supportMessage.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      showFeedback('Invalid Email', 'Please enter a valid email address so our support team can reply.', 'error');
+      return;
+    }
     if (!cleanSubject || !cleanMessage) {
       showFeedback('Missing Information', 'Please provide both a subject and a detailed message.', 'error');
       return;
@@ -1379,6 +1385,7 @@ export default function MoreScreen() {
     setIsSubmittingTicket(true);
     try {
       const created = await createSupportTicket({
+        contactEmail: cleanEmail,
         subject: cleanSubject,
         category: ticketCategory,
         priority: ticketPriority,
@@ -3538,6 +3545,19 @@ export default function MoreScreen() {
                         );
                       })}
                     </View>
+
+                    <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.xs }]}>Your Email ID</Text>
+                    <TextInput
+                      style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+                      placeholder="you@example.com"
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={supportEmail}
+                      onChangeText={setSupportEmail}
+                      placeholderTextColor={colors.textMuted}
+                      disableFullscreenUI={true}
+                    />
 
                     <Text style={[styles.label, { color: colors.textSecondary, marginTop: Spacing.xs }]}>Subject</Text>
                     <TextInput

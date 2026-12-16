@@ -27,6 +27,12 @@ export const SupportTicketStatusSchema = z.enum([
 export type SupportTicketStatus = z.infer<typeof SupportTicketStatusSchema>;
 
 export const CreateSupportTicketRequestSchema = z.object({
+  contactEmail: z
+    .string()
+    .trim()
+    .email('Please enter a valid email address')
+    .max(200)
+    .optional(),
   subject: z.string().trim().min(3, 'Subject must be at least 3 characters').max(200),
   category: SupportTicketCategorySchema.default('general'),
   priority: SupportTicketPrioritySchema.default('medium'),
