@@ -106,7 +106,7 @@ export const AuthCard: React.FC<React.PropsWithChildren<{ title: string; subtitl
   const landingUrl = env?.['VITE_LANDING_URL']?.trim() || '/';
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#321E48] px-4 py-6 sm:px-8 sm:py-10">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#321E48] px-4 py-6 sm:px-8 sm:py-10">
       <DomainAnimatedBackground />
       <section
         className="relative z-10 grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#65DCD5]/35 bg-[#321E48]/25 shadow-[0_28px_80px_-15px_rgba(10,5,20,0.65)] backdrop-blur-md lg:grid-cols-[0.9fr_1.1fr]"
@@ -153,6 +153,9 @@ export const AuthCard: React.FC<React.PropsWithChildren<{ title: string; subtitl
           <p className="text-center text-caption-xs text-[#43637E]">Your workspace, right where you left it.</p>
         </div>
       </section>
+      <footer className="relative z-10 mt-4 text-center text-caption-xs text-[#D9FFF4]/75">
+        © {new Date().getFullYear()} WorknAi Technologies India Pvt. Ltd. All rights reserved.
+      </footer>
     </main>
   );
 };

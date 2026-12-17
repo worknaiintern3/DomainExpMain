@@ -31,10 +31,13 @@ export const AppShell: React.FC = () => {
         <GlobalHeader sidebarCollapsed={sidebarCollapsed} onOpenMenu={() => setMobileMenuOpen(true)} />
 
         {/* Viewport Outlet for Route Components */}
-        <main className="w-full pt-header-height px-unit-md sm:px-unit-xl pb-unit-2xl flex-1 flex flex-col">
-          <div className="flex flex-col w-full max-w-screen-2xl mx-auto py-unit-lg">
+        <main className="w-full pt-header-height px-unit-md sm:px-unit-xl pb-unit-lg flex-1 flex flex-col">
+          <div className="flex flex-col w-full max-w-screen-2xl mx-auto py-unit-lg flex-1">
             <Outlet />
           </div>
+          <footer className="w-full max-w-screen-2xl mx-auto pt-unit-md pb-unit-xs border-t border-outline-variant/50 text-center text-caption-xs text-secondary">
+            © {new Date().getFullYear()} WorknAi Technologies India Pvt. Ltd. All rights reserved.
+          </footer>
         </main>
       </div>
       <FreeTrialWelcomeModal />

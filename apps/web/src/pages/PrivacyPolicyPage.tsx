@@ -106,6 +106,9 @@ export const PrivacyPolicyPage: React.FC = () => {
             </p>
           </section>
         </div>
+        <footer className="mt-8 border-t border-slate-800 pt-4 text-center text-xs text-slate-400">
+          © {new Date().getFullYear()} WorknAi Technologies India Pvt. Ltd. All rights reserved.
+        </footer>
       </div>
     </div>
   );
