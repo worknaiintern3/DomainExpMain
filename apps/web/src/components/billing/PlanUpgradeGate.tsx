@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { emitBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '@/api/billing';
-import { BillingPaywallModal } from './BillingPaywallModal';
+import React from 'react';
+// Temporarily disabled payment / upgrade gate
+// import { useState } from 'react';
+// import { emitBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '@/api/billing';
+// import { BillingPaywallModal } from './BillingPaywallModal';
 
 interface PlanUpgradeGateProps {
   locked: boolean;
@@ -13,14 +15,11 @@ interface PlanUpgradeGateProps {
 }
 
 export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
-  locked,
-  title = 'Upgrade Plan to See Full Details',
-  description = 'You are previewing a summary view. Unlock complete live WHOIS, DNS records, server telemetry & full Play Store insights with an active plan.',
-  highlights = ['Complete Live Details', 'Real-Time Probes & Records', 'All Play Store Apps'],
-  compact = false,
-  canRenewFreeTrial = false,
   children,
 }) => {
+  // Temporarily disabled payment / upgrade gate — always render children unlocked
+  return <>{children}</>;
+  /*
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [renewing, setRenewing] = useState(false);
@@ -69,7 +68,6 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
           compact ? 'min-h-[260px] max-h-[340px]' : 'min-h-[340px] max-h-[460px]'
         }`}
       >
-        {/* Blurred Preview Content */}
         <div
           aria-hidden="true"
           className="pointer-events-none select-none blur-[7px] opacity-55 scale-[0.99] transition-all duration-300"
@@ -77,7 +75,6 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
           {children}
         </div>
 
-        {/* Modern Frosted Upgrade Overlay */}
         <div className="absolute inset-0 z-10 flex items-center justify-center p-4 sm:p-6 bg-gradient-to-t from-background/95 via-background/75 to-background/35 backdrop-blur-[3px]">
           <div className="w-full max-w-md rounded-2xl border border-primary/25 bg-surface-container-lowest/95 dark:bg-[#131724]/95 p-6 text-center shadow-2xl backdrop-blur-md">
             <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30">
@@ -147,5 +144,6 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
       <BillingPaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
     </>
   );
+  */
 };
 

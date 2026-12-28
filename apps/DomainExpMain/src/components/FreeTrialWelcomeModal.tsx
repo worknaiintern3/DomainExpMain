@@ -1,24 +1,29 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Alert,
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { useAuth } from '../store/auth-context';
-import { useMobileBillingAccess } from '../services/billing';
-import { BillingPaywallView } from './BillingPaywallView';
-import { StylishAlertModal, type StylishAlertState } from './StylishAlertModal';
-
-const STORAGE_PREFIX = 'domainpulse_trial_welcome_seen_';
+import React from 'react';
+// Temporarily disabled 7-day / 5-domain free trial welcome popup
+// import { useEffect, useState } from 'react';
+// import {
+//   Alert,
+//   Modal,
+//   StyleSheet,
+//   Text,
+//   TouchableOpacity,
+//   View,
+// } from 'react-native';
+// import AsyncStorage from '@react-native-async-storage/async-storage';
+// import { Ionicons } from '@expo/vector-icons';
+// import { useSafeAreaInsets } from 'react-native-safe-area-context';
+//
+// import { useAuth } from '../store/auth-context';
+// import { useMobileBillingAccess } from '../services/billing';
+// import { BillingPaywallView } from './BillingPaywallView';
+// import { StylishAlertModal, type StylishAlertState } from './StylishAlertModal';
+//
+// const STORAGE_PREFIX = 'domainpulse_trial_welcome_seen_';
 
 export const FreeTrialWelcomeModal: React.FC = () => {
+  // Temporarily disabled 7-day / 5-domain free trial welcome popup
+  return null;
+  /*
   const insets = useSafeAreaInsets();
   const { user, isAuthenticated } = useAuth();
   const { billingState, hasActivePlan, loading } = useMobileBillingAccess();
@@ -169,8 +174,10 @@ export const FreeTrialWelcomeModal: React.FC = () => {
       <StylishAlertModal alert={alertState} onClose={() => setAlertState(null)} />
     </>
   );
+  */
 };
 
+/*
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
@@ -299,4 +306,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#2A2D3D',
   },
 });
+*/
 

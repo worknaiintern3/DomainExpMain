@@ -60,6 +60,14 @@ export const LoginPage: React.FC = () => {
       <form className="flex flex-col gap-5" onSubmit={submit}>
         <LabeledInput label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
         <LabeledInput label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <div className="-mt-3 flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-caption-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <label className="flex cursor-pointer items-start gap-3 text-body-sm text-on-surface">
           <input
             className="mt-0.5 h-4 w-4 shrink-0 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

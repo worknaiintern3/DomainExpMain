@@ -1,15 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  BILLING_UPDATED_EVENT,
-  type MyBillingStateResponse,
-  fetchMyBillingState,
-  recordFreeTrialDomainLookup,
-} from '@/api/billing';
-import { useOptionalAuth } from '@/auth/AuthContext';
-
-const cachedBySession = new Map<string, MyBillingStateResponse>();
+import { useCallback } from 'react';
+import type { MyBillingStateResponse } from '@/api/billing';
+// Temporarily disabled payment / billing enforcement
+// import { useEffect, useState } from 'react';
+// import {
+//   BILLING_UPDATED_EVENT,
+//   fetchMyBillingState,
+//   recordFreeTrialDomainLookup,
+// } from '@/api/billing';
+// import { useOptionalAuth } from '@/auth/AuthContext';
+//
+// const cachedBySession = new Map<string, MyBillingStateResponse>();
 
 export function useBillingAccess() {
+  // Temporarily disabled payment / billing enforcement — grant full access without billing API calls
+  const canAccessDomainDetails = useCallback((_domainId?: string | null): boolean => true, []);
+  const canAccessServerDetails = useCallback((_serverId?: string | null): boolean => true, []);
+  const canAccessDomainLookup = useCallback((_domainName?: string | null): boolean => true, []);
+  const recordDomainLookup = useCallback(async (_domainName: string) => {}, []);
+  const refreshBillingAccess = useCallback(async () => {}, []);
+
+  return {
+    billingState: null as MyBillingStateResponse | null,
+    hasActivePlan: true,
+    freeTrial: null as MyBillingStateResponse['freeTrial'] | null,
+    freeTrialExpired: false,
+    canAccessDomainDetails,
+    canAccessServerDetails,
+    canAccessDomainLookup,
+    recordDomainLookup,
+    loading: false,
+    refreshBillingAccess,
+  };
+
+  /*
   const auth = useOptionalAuth();
   const user = auth?.user ?? null;
   const sessionScopeKey = auth?.sessionScopeKey ?? null;
@@ -124,5 +147,6 @@ export function useBillingAccess() {
     loading,
     refreshBillingAccess,
   };
+  */
 }
 

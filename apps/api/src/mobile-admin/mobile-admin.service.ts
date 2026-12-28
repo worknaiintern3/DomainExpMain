@@ -585,7 +585,7 @@ export class MobileAdminService {
       billingSubscriptions,
       authIdentities,
     ] = await Promise.all([
-      cols.users.find({}).toArray().catch(() => []),
+      cols.users.find({}).sort({ createdAt: -1 }).toArray().catch(() => []),
       cols.workspaces.find({}).toArray().catch(() => []),
       cols.workspaceMembers.find({}).toArray().catch(() => []),
       cols.notificationDeviceTokens?.find({}).toArray().catch(() => []) || [],
@@ -593,7 +593,7 @@ export class MobileAdminService {
       cols.servers?.find({}).toArray().catch(() => []) || [],
       cols.websiteApplications?.find({}).toArray().catch(() => []) || [],
       cols.providerAccounts?.find({}).toArray().catch(() => []) || [],
-      cols.sessions?.find({ revokedAt: null }).toArray().catch(() => []) || [],
+      cols.sessions?.find({ revokedAt: null }).sort({ lastSeenAt: -1, createdAt: -1 }).toArray().catch(() => []) || [],
       db.collection('whoisRecords').find({}).toArray().catch(() => []) || [],
       cols.billingSubscriptions?.find({}).sort({ startedAt: -1 }).toArray().catch(() => []) || [],
       cols.oauthIdentities?.find({ provider: 'google' }).toArray().catch(() => []) || [],
@@ -797,11 +797,18 @@ export class MobileAdminService {
       };
     });
 
+    // Always sort newest users first (by createdAt date & time descending)
+    result.sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return (Number.isFinite(timeB) ? timeB : 0) - (Number.isFinite(timeA) ? timeA : 0);
+    });
+
     if (filter?.type && filter.type !== 'all') {
       if (filter.type === 'web') {
-        result = result.filter((u) => u.type === 'web' || u.type === 'both' || u.webData.domainsCount > 0 || u.webData.applicationsCount > 0 || u.webData.serversCount > 0);
+        result = result.filter((u) => u.type === 'web' || u.type === 'both');
       } else if (filter.type === 'mobile') {
-        result = result.filter((u) => u.type === 'mobile' || u.type === 'both' || u.mobileData.devicesCount > 0);
+        result = result.filter((u) => u.type === 'mobile' || u.type === 'both');
       }
     }
 
@@ -1267,8 +1274,10 @@ export class MobileAdminService {
     const cols = this.databaseService.collections;
     if (!cols) throw new Error('MongoDB collections not available');
 
-    const [users, deviceTokens, domains, servers, websiteApplications, providerAccounts, announcements, auditLogs] = await Promise.all([
-      cols.users.find({}).toArray().catch(() => []),
+    const [users, workspaces, workspaceMembers, deviceTokens, domains, servers, websiteApplications, providerAccounts, announcements, auditLogs] = await Promise.all([
+      cols.users.find({}).sort({ createdAt: -1 }).toArray().catch(() => []),
+      cols.workspaces.find({}).toArray().catch(() => []),
+      cols.workspaceMembers.find({}).toArray().catch(() => []),
       cols.notificationDeviceTokens?.find({}).toArray().catch(() => []) || [],
       cols.domains?.find({}).toArray().catch(() => []) || [],
       cols.servers?.find({}).toArray().catch(() => []) || [],
@@ -1278,26 +1287,71 @@ export class MobileAdminService {
       cols.mobileAuditLogs?.find({}).sort({ createdAt: -1 }).limit(10).toArray().catch(() => []) || [],
     ]);
 
-    const mobileUserIds = new Set(deviceTokens.map((d: any) => d.userId));
+    const validUserIds = new Set(users.map((u: any) => u.id));
+    const activeDeviceTokens = deviceTokens.filter((d: any) => d?.userId && validUserIds.has(d.userId));
+    const mobileUserIds = new Set(activeDeviceTokens.map((d: any) => d.userId));
+
+    const wsByUser = new Map<string, Set<string>>();
+    for (const u of users) {
+      const wsIds = new Set<string>();
+      if (u.personalWorkspaceId) wsIds.add(u.personalWorkspaceId);
+      wsByUser.set(u.id, wsIds);
+    }
+    for (const w of workspaces) {
+      const ownerId = (w as any).ownerUserId;
+      if (ownerId && wsByUser.has(ownerId)) {
+        wsByUser.get(ownerId)!.add(w.id);
+      }
+    }
+    for (const m of workspaceMembers) {
+      if (m.userId && wsByUser.has(m.userId)) {
+        wsByUser.get(m.userId)!.add(m.workspaceId);
+      }
+    }
+
+    const webAssetUsers = new Set<string>();
+    const markOwnerByWsOrUser = (items: any[]) => {
+      for (const item of items) {
+        if (item?.userId && validUserIds.has(item.userId)) {
+          webAssetUsers.add(item.userId);
+        }
+        if (item?.workspaceId) {
+          for (const [uid, wsSet] of wsByUser.entries()) {
+            if (wsSet.has(item.workspaceId)) {
+              webAssetUsers.add(uid);
+            }
+          }
+        }
+      }
+    };
+    markOwnerByWsOrUser(domains);
+    markOwnerByWsOrUser(servers);
+    markOwnerByWsOrUser(websiteApplications);
+    markOwnerByWsOrUser(providerAccounts);
+
     let webOnlyCount = 0;
+    let mobileOnlyCount = 0;
     let bothCount = 0;
 
     for (const u of users) {
-      const hasMob = mobileUserIds.has(u.id);
-      if (hasMob) {
+      const hasMobile = mobileUserIds.has(u.id);
+      const hasWebAssets = webAssetUsers.has(u.id);
+      if (hasMobile && hasWebAssets) {
         bothCount++;
+      } else if (hasMobile) {
+        mobileOnlyCount++;
       } else {
         webOnlyCount++;
       }
     }
 
-    const iosCount = deviceTokens.filter((d: any) => d.platform?.toLowerCase() === 'ios').length;
-    const androidCount = deviceTokens.filter((d: any) => d.platform?.toLowerCase() === 'android').length;
+    const iosCount = activeDeviceTokens.filter((d: any) => d.platform?.toLowerCase() === 'ios').length;
+    const androidCount = activeDeviceTokens.filter((d: any) => d.platform?.toLowerCase() === 'android').length;
 
     return {
       totalUsers: users.length,
       webUsersCount: webOnlyCount + bothCount,
-      mobileUsersCount: mobileUserIds.size,
+      mobileUsersCount: mobileOnlyCount + bothCount,
       bothUsersCount: bothCount,
       totalDomains: domains.length,
       activeDomains: domains.filter((d: any) => (d.status || 'active') === 'active').length,
@@ -1310,7 +1364,7 @@ export class MobileAdminService {
       healthyServers: servers.filter((s: any) => (s.status || 'healthy') === 'healthy').length,
       totalApplications: websiteApplications.length,
       totalProviders: providerAccounts.length,
-      mobileDevicesTotal: deviceTokens.length,
+      mobileDevicesTotal: activeDeviceTokens.length,
       iosDevicesCount: iosCount,
       androidDevicesCount: androidCount,
       announcementsCount: announcements.length,

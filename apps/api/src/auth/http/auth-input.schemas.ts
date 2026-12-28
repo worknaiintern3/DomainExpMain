@@ -79,3 +79,21 @@ export const ChangePasswordRequestSchema = z
     newPassword: BoundedPasswordSchema.min(8),
   })
   .strict();
+
+export const ForgotPasswordRequestSchema = z
+  .object({
+    email: EmailSchema,
+  })
+  .strict();
+
+export const ResetPasswordRequestSchema = z
+  .object({
+    email: EmailSchema,
+    code: z.string().trim().regex(/^\d{6}$/, 'Reset code must be 6 digits').optional(),
+    token: z.string().trim().min(16).max(256).optional(),
+    newPassword: BoundedPasswordSchema.min(8),
+  })
+  .strict()
+  .refine((data) => Boolean(data.code || data.token), {
+    message: 'Either a reset token or 6-digit code is required.',
+  });

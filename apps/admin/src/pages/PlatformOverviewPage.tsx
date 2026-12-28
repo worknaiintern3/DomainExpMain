@@ -166,7 +166,7 @@ export const PlatformOverviewPage: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5">
-            {stats.totalApplications ?? 724}
+            {stats.totalApplications ?? 0}
           </div>
           <div className="flex items-center justify-between mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
             <span>Deployed Apps</span>
@@ -186,7 +186,7 @@ export const PlatformOverviewPage: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5">
-            {stats.totalProviders ?? 93}
+            {stats.totalProviders ?? 0}
           </div>
           <div className="flex items-center justify-between mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
             <span>Active Sync</span>
@@ -382,7 +382,7 @@ export const PlatformOverviewPage: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Web Applications</span>
               <div className="text-xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">
-                {stats.totalApplications ?? 724}
+                {stats.totalApplications ?? 0}
               </div>
               <span className="text-[10px] text-slate-400">Live services & APIs</span>
             </div>
@@ -390,7 +390,7 @@ export const PlatformOverviewPage: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Registrar Accounts</span>
               <div className="text-xl font-bold text-cyan-600 dark:text-cyan-400 mt-1">
-                {stats.totalProviders ?? 93}
+                {stats.totalProviders ?? 0}
               </div>
               <span className="text-[10px] text-slate-400">Connected providers</span>
             </div>

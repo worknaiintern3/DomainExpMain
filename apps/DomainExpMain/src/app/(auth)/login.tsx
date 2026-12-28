@@ -210,6 +210,11 @@ export default function LoginScreen() {
                   <Text style={styles.eyeToggleText}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
                 </TouchableOpacity>
               </View>
+              <View style={styles.forgotRow}>
+                <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password' as any)}>
+                  <Text style={styles.forgotLinkText}>Forgot password?</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Primary Action Button */}
@@ -389,6 +394,16 @@ const styles = StyleSheet.create({
   eyeToggleText: {
     fontSize: 18,
     opacity: 0.8,
+  },
+  forgotRow: {
+    alignItems: 'flex-end',
+    paddingTop: 4,
+    paddingRight: 2,
+  },
+  forgotLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0284c7',
   },
   primaryButton: {
     height: 50,

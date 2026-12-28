@@ -18,7 +18,8 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 import { useTheme } from '../../store/theme-context';
 import { useAuth } from '../../store/auth-context';
 import { useRemoteConfig, type RemoteNavigationItem } from '../../store/remote-config-context';
-import { FreeTrialWelcomeModal } from '../../components/FreeTrialWelcomeModal';
+// Temporarily disabled 7-day / 5-domain free trial popup
+// import { FreeTrialWelcomeModal } from '../../components/FreeTrialWelcomeModal';
 
 export const unstable_settings = {
   anchor: 'dashboard',
@@ -549,7 +550,8 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
-      <FreeTrialWelcomeModal />
+      {/* Temporarily disabled 7-day / 5-domain free trial popup */}
+      {/* <FreeTrialWelcomeModal /> */}
     </>
   );
 }

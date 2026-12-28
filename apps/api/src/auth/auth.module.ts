@@ -11,6 +11,7 @@ import {
   MongoPasswordCredentialRepository,
 } from './account';
 import { AuthController, AccessTokenGuard } from './http';
+import { PasswordResetService } from './password-reset/password-reset.service';
 import {
   IdentityService,
   MongoIdentityRepository,
@@ -184,6 +185,7 @@ import {
         database: DatabaseService,
       ) => new AccountService(passwordCredentialStore, identityStore, undefined, database),
     },
+    PasswordResetService,
     AccessTokenGuard,
   ],
   exports: [AccessTokenGuard, AccessTokenService],

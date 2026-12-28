@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { GlobalHeader } from './GlobalHeader';
-import { FreeTrialWelcomeModal } from '@/components/billing/FreeTrialWelcomeModal';
+// Temporarily disabled 7-day / 5-domain free trial popup
+// import { FreeTrialWelcomeModal } from '@/components/billing/FreeTrialWelcomeModal';
 import { useSidebarCollapsed } from '@/lib/appearance';
 
 export const AppShell: React.FC = () => {
@@ -40,7 +41,8 @@ export const AppShell: React.FC = () => {
           </footer>
         </main>
       </div>
-      <FreeTrialWelcomeModal />
+      {/* Temporarily disabled 7-day / 5-domain free trial popup */}
+      {/* <FreeTrialWelcomeModal /> */}
     </div>
   );
 };

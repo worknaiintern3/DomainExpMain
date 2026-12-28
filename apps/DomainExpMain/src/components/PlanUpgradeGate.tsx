@@ -1,20 +1,22 @@
-import React, { useState } from 'react';
-import {
-  Alert,
-  Modal,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { useTheme } from '../store/theme-context';
-import { notifyBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '../services/billing';
-import { BillingPaywallView } from './BillingPaywallView';
-import { StylishAlertModal, type StylishAlertState } from './StylishAlertModal';
+import React from 'react';
+// Temporarily disabled payment / upgrade gate
+// import { useState } from 'react';
+// import {
+//   Alert,
+//   Modal,
+//   Platform,
+//   StyleSheet,
+//   Text,
+//   TouchableOpacity,
+//   View,
+// } from 'react-native';
+// import { Ionicons } from '@expo/vector-icons';
+// import { useSafeAreaInsets } from 'react-native-safe-area-context';
+//
+// import { useTheme } from '../store/theme-context';
+// import { notifyBillingUpdated, renewFreeTrial, restoreBillingPurchases } from '../services/billing';
+// import { BillingPaywallView } from './BillingPaywallView';
+// import { StylishAlertModal, type StylishAlertState } from './StylishAlertModal';
 
 interface PlanUpgradeGateProps {
   locked: boolean;
@@ -27,14 +29,11 @@ interface PlanUpgradeGateProps {
 }
 
 export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
-  locked,
-  title = 'Upgrade Plan to View Full Details',
-  description = 'You are seeing a basic summary. Unlock complete live DNS, WHOIS, server metrics & full Play Store data.',
-  highlights = ['Live WHOIS & DNS', 'Full Server Metrics', 'All Play Store Apps'],
-  compact = false,
-  canRenewFreeTrial = false,
   children,
 }) => {
+  // Temporarily disabled payment / upgrade gate — always render children unlocked
+  return <>{children}</>;
+  /*
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [paywallVisible, setPaywallVisible] = useState(false);
@@ -125,7 +124,8 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
           },
         ]}
       >
-        {/* Blurred / Obscured Underlying Content */}
+        { // Blurred / Obscured Underlying Content
+        }
         <View
           pointerEvents="none"
           style={[
@@ -138,7 +138,8 @@ export const PlanUpgradeGate: React.FC<PlanUpgradeGateProps> = ({
           {children}
         </View>
 
-        {/* Soft Frosted Veil Over Obscured Preview */}
+        { // Soft Frosted Veil Over Obscured Preview
+        }
         <View
           style={[
             gateStyles.frostedVeil,
@@ -398,4 +399,6 @@ const gateStyles = StyleSheet.create({
     backgroundColor: '#2A2D3D',
   },
 });
+*/
+};
 

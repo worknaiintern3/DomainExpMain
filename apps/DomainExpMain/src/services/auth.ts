@@ -648,3 +648,51 @@ export async function deleteUserAccount(): Promise<void> {
     deleteItem(STORAGE_KEYS.ALERTS_LIST),
   ]);
 }
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ success: boolean; message: string }> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new Error('Please enter your registered email address.');
+  }
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    throw new Error('Please enter a valid email address (e.g. name@domain.com).');
+  }
+  return apiPost<{ success: boolean; message: string }>(
+    '/auth/forgot-password',
+    { email: normalizedEmail },
+    { auth: false, retryOnUnauthorized: false },
+  );
+}
+
+export async function resetPasswordWithCode(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<{ success: boolean; message: string }> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const cleanCode = code.trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw new Error('Please enter the 6-digit code sent to your email.');
+  }
+  if (!newPassword || newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters long.');
+  }
+  const res = await apiPost<{ success: boolean; message: string }>(
+    '/auth/reset-password',
+    { email: normalizedEmail, code: cleanCode, newPassword },
+    { auth: false, retryOnUnauthorized: false },
+  );
+  // Keep local fallback cache updated if present
+  try {
+    const accounts = await getStoredAccounts();
+    const matched = accounts.find((a) => a.email.toLowerCase() === normalizedEmail);
+    if (matched) {
+      matched.passwordHash = newPassword;
+      matched.updatedAt = new Date().toISOString();
+      await saveStoredAccounts(accounts);
+    }
+  } catch {}
+  return res;
+}

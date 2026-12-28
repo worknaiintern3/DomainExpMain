@@ -54,8 +54,9 @@ export const UsersManagementPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
+      // Always fetch all users so tab counts (All / Website / Mobile) stay accurate on every tab
       const data = await adminClient.getUsers({
-        type: currentTab,
+        type: 'all',
       });
       setUsers(data);
     } catch (err: any) {
@@ -71,37 +72,21 @@ export const UsersManagementPage: React.FC = () => {
 
   useEffect(() => {
     fetchUsers();
-  }, [currentTab]);
+  }, []);
 
   const setTab = (tab: 'web' | 'mobile' | 'all') => {
     setSearchParams({ tab });
   };
 
-  // Filtered List
+  // Filtered List (always sorted newest registered user first)
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      // Tab filter
-      if (
-        currentTab === 'web' &&
-        !(
-          u.type === 'web' ||
-          u.type === 'both' ||
-          (u.webData?.domainsCount || 0) > 0 ||
-          (u.webData?.applicationsCount || 0) > 0
-        )
-      ) {
+    const filtered = users.filter((u) => {
+      // Tab filter (exact same classification as backend getUsers / getPlatformStats)
+      if (currentTab === 'web' && !(u.type === 'web' || u.type === 'both')) {
         return false;
       }
 
-      if (
-        currentTab === 'mobile' &&
-        !(
-          u.type === 'mobile' ||
-          u.type === 'both' ||
-          (u.mobileData?.devicesCount || 0) > 0 ||
-          (u.mobileData?.pushTokensCount || 0) > 0
-        )
-      ) {
+      if (currentTab === 'mobile' && !(u.type === 'mobile' || u.type === 'both')) {
         return false;
       }
 
@@ -135,6 +120,12 @@ export const UsersManagementPage: React.FC = () => {
 
       return true;
     });
+
+    return filtered.sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return (Number.isFinite(timeB) ? timeB : 0) - (Number.isFinite(timeA) ? timeA : 0);
+    });
   }, [users, currentTab, roleFilter, statusFilter, planFilter, searchQuery]);
 
   const availablePlans = useMemo(() => {
@@ -143,21 +134,10 @@ export const UsersManagementPage: React.FC = () => {
     return Array.from(new Set([...defaults, ...dynamic]));
   }, [users]);
 
-  // Tab-specific metrics calculations
+  // Tab-specific metrics calculations (always computed from full user list)
   const metrics = useMemo(() => {
-    const webUsers = users.filter(
-      (u) =>
-        u.type === 'web' ||
-        u.type === 'both' ||
-        (u.webData?.domainsCount || 0) > 0 ||
-        (u.webData?.applicationsCount || 0) > 0,
-    );
-    const mobileUsers = users.filter(
-      (u) =>
-        u.type === 'mobile' ||
-        u.type === 'both' ||
-        (u.mobileData?.devicesCount || 0) > 0,
-    );
+    const webUsers = users.filter((u) => u.type === 'web' || u.type === 'both');
+    const mobileUsers = users.filter((u) => u.type === 'mobile' || u.type === 'both');
 
     let totalDomains = 0;
     let totalServers = 0;
@@ -551,6 +531,7 @@ export const UsersManagementPage: React.FC = () => {
                       : 'Connected Assets & Portfolio'}
                   </th>
                   <th className="py-3.5 px-4">Plan</th>
+                  <th className="py-3.5 px-4">Registered</th>
                   <th className="py-3.5 px-4">Last Active</th>
                   <th className="py-3.5 px-6 text-right">Actions</th>
                 </tr>
@@ -707,12 +688,32 @@ export const UsersManagementPage: React.FC = () => {
                       </div>
                     </td>
 
+                    {/* Registered Date & Time Column */}
+                    <td className="py-4 px-4 text-slate-600 dark:text-slate-300 text-[11px] whitespace-nowrap">
+                      {user.createdAt ? (
+                        <>
+                          <div>{new Date(user.createdAt).toLocaleDateString()}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(user.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+
                     {/* Last Login Column */}
-                    <td className="py-4 px-4 text-slate-500 dark:text-slate-400 text-[11px]">
-                      {new Date(user.lastLoginAt).toLocaleDateString()}{' '}
-                      <span className="text-[10px] text-slate-400">
-                        ({new Date(user.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
-                      </span>
+                    <td className="py-4 px-4 text-slate-500 dark:text-slate-400 text-[11px] whitespace-nowrap">
+                      {user.lastLoginAt ? (
+                        <>
+                          <div>{new Date(user.lastLoginAt).toLocaleDateString()}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(user.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
 
                     {/* Action Column */}

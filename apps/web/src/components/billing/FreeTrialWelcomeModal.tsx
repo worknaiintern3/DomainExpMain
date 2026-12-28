@@ -1,11 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { useOptionalAuth } from '@/auth/AuthContext';
-import { useBillingAccess } from '@/hooks/useBillingAccess';
-import { BillingPaywallModal } from './BillingPaywallModal';
-
-const STORAGE_PREFIX = 'domainpulse_trial_welcome_seen_';
+import React from 'react';
+// Temporarily disabled 7-day / 5-domain free trial welcome popup
+// import { useEffect, useState } from 'react';
+// import { useOptionalAuth } from '@/auth/AuthContext';
+// import { useBillingAccess } from '@/hooks/useBillingAccess';
+// import { BillingPaywallModal } from './BillingPaywallModal';
+//
+// const STORAGE_PREFIX = 'domainpulse_trial_welcome_seen_';
 
 export const FreeTrialWelcomeModal: React.FC = () => {
+  // Temporarily disabled 7-day / 5-domain free trial welcome popup
+  return null;
+  /*
   const auth = useOptionalAuth();
   const userId = auth?.user?.id ?? null;
   const { billingState, hasActivePlan, loading } = useBillingAccess();
@@ -119,5 +124,6 @@ export const FreeTrialWelcomeModal: React.FC = () => {
       <BillingPaywallModal open={paywallOpen} onClose={() => setPaywallOpen(false)} />
     </>
   );
+  */
 };
 

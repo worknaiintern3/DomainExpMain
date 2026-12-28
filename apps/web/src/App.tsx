@@ -9,12 +9,15 @@ import { AppShell } from './components/layout/AppShell';
 import { AccountsPage } from './pages/AccountsPage';
 import { ActivitiesPage } from './pages/ActivitiesPage';
 import { AlertsPage } from './pages/AlertsPage';
-import { BillingPage } from './pages/BillingPage';
+// Temporarily disabled billing page route
+// import { BillingPage } from './pages/BillingPage';
 import { CloudResourcesPage } from './pages/CloudResourcesPage';
 import { DomainDetailPage } from './pages/DomainDetailPage';
 import { DomainIntelligencePage } from './pages/DomainIntelligencePage';
 import { DomainsPage } from './pages/DomainsPage';
 import { FindDomainPage } from './pages/FindDomainPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { PlayStoreSearchPage } from './pages/PlayStoreSearchPage';
@@ -50,6 +53,8 @@ export const App: React.FC = () => (
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -72,7 +77,8 @@ export const App: React.FC = () => (
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/accounts/:accountId" element={<ProviderDetailPage />} />
             <Route path="/pricing" element={<PricingPage />} />
-            <Route path="/billing" element={<BillingPage />} />
+            {/* Temporarily disabled billing route */}
+            {/* <Route path="/billing" element={<BillingPage />} /> */}
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/activities" element={<ActivitiesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

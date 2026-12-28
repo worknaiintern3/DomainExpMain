@@ -59,3 +59,25 @@ export function logoutRequest(): Promise<void> {
     () => undefined,
   );
 }
+
+export function forgotPasswordRequest(
+  email: string,
+  signal?: AbortSignal,
+): Promise<{ success: boolean; message: string }> {
+  return apiPost<{ success: boolean; message: string }>(
+    '/auth/forgot-password',
+    { email },
+    { auth: false, retryOnUnauthorized: false, ...(signal !== undefined ? { signal } : {}) },
+  );
+}
+
+export function resetPasswordRequest(
+  input: { email: string; code?: string; token?: string; newPassword: string },
+  signal?: AbortSignal,
+): Promise<{ success: boolean; message: string }> {
+  return apiPost<{ success: boolean; message: string }>(
+    '/auth/reset-password',
+    input,
+    { auth: false, retryOnUnauthorized: false, ...(signal !== undefined ? { signal } : {}) },
+  );
+}

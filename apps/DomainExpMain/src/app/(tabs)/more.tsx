@@ -60,7 +60,8 @@ import {
   type TicketCategory,
   type TicketPriority,
 } from '../../services/support';
-import { BillingPaywallView } from '../../components/BillingPaywallView';
+// Temporarily disabled payment / billing paywall view
+// import { BillingPaywallView } from '../../components/BillingPaywallView';
 import { StylishAlertModal } from '../../components/StylishAlertModal';
 import type { ProviderAccount, EmailAccount, DomainItem } from '../../types';
 
@@ -226,21 +227,24 @@ export default function MoreScreen() {
   const [isLoadingSecurity, setIsLoadingSecurity] = useState(false);
 
   useEffect(() => {
-    if (routeParams?.modal && ['providers', 'profile', 'billing', 'settings', 'security', 'help', 'about'].includes(routeParams.modal)) {
+    // Temporarily disabled 'billing' modal deep link
+    if (routeParams?.modal && ['providers', 'profile', /* 'billing', */ 'settings', 'security', 'help', 'about'].includes(routeParams.modal)) {
       setActiveModal(routeParams.modal as any);
     }
   }, [routeParams?.modal]);
 
   useEffect(() => {
-    if (activeModal === 'billing') {
-      setIsLoadingBilling(true);
-      apiGet<any>('/billing/summary')
-        .then((res) => {
-          if (res && res.planName) setBillingSummary(res);
-        })
-        .catch(() => {})
-        .finally(() => setIsLoadingBilling(false));
-    } else if (activeModal === 'security') {
+    // Temporarily disabled billing summary fetch
+    // if (activeModal === 'billing') {
+    //   setIsLoadingBilling(true);
+    //   apiGet<any>('/billing/summary')
+    //     .then((res) => {
+    //       if (res && res.planName) setBillingSummary(res);
+    //     })
+    //     .catch(() => {})
+    //     .finally(() => setIsLoadingBilling(false));
+    // } else
+    if (activeModal === 'security') {
       setIsLoadingSecurity(true);
       apiGet<any>('/auth/login-methods')
         .then((res) => {
@@ -1461,15 +1465,16 @@ export default function MoreScreen() {
         subtitle: 'Password, 2FA and security options',
         visible: true,
       },
-      {
-        id: 'billing' as ModalType,
-        icon: '💳',
-        iconBg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5',
-        iconColor: '#f97316',
-        label: 'Subscription & Billing',
-        subtitle: 'Choose your plan & manage subscription',
-        visible: true,
-      },
+      // Temporarily disabled payment / billing menu item in More screen
+      // {
+      //   id: 'billing' as ModalType,
+      //   icon: '💳',
+      //   iconBg: isDark ? 'rgba(249, 115, 22, 0.15)' : '#ffedd5',
+      //   iconColor: '#f97316',
+      //   label: 'Subscription & Billing',
+      //   subtitle: 'Choose your plan & manage subscription',
+      //   visible: true,
+      // },
       {
         id: 'tour' as ModalType,
         icon: '🧭',
@@ -1814,12 +1819,13 @@ export default function MoreScreen() {
                 <View style={[styles.dragHandle, { backgroundColor: activeModal === 'billing' ? '#2A2D3D' : isDark ? '#334155' : '#cbd5e1' }]} />
               </View>
 
-              {activeModal === 'billing' ? (
+              {/* Temporarily disabled billing paywall view */}
+              {/* {activeModal === 'billing' ? (
                 <BillingPaywallView
                   onClose={() => setActiveModal(null)}
                   onNotify={(title, message, type) => showFeedback(title, message, type)}
                 />
-              ) : (
+              ) : ( */}
                 <>
               {/* Sheet Header */}
               {activeModal === 'import_export' ? (
@@ -3733,7 +3739,7 @@ export default function MoreScreen() {
                 )}
               </ScrollView>
                 </>
-              )}
+              {/* )} */}
             </View>
           </View>
       </Modal>

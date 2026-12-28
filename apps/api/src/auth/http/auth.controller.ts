@@ -48,14 +48,20 @@ import {
 import { AccessTokenGuard } from './access-token.guard';
 import type { AuthenticatedRequest } from './auth-request';
 import {
+  InvalidResetCodeError,
+  PasswordResetService,
+} from '../password-reset/password-reset.service';
+import {
   AddPasswordRequestSchema,
   ChangePasswordRequestSchema,
+  ForgotPasswordRequestSchema,
   GoogleLinkStartRequestSchema,
   GoogleOAuthCallbackRequestSchema,
   GoogleOAuthStartRequestSchema,
   LoginRequestSchema,
   RefreshRequestSchema,
   RegisterRequestSchema,
+  ResetPasswordRequestSchema,
 } from './auth-input.schemas';
 
 function parseRequest<T>(
@@ -112,6 +118,8 @@ export class AuthController {
     private readonly googleOAuthService: GoogleOAuthService,
     @Inject(AccountService)
     private readonly accountService: AccountService,
+    @Inject(PasswordResetService)
+    private readonly passwordResetService: PasswordResetService,
   ) {}
 
   @Post('register')
@@ -349,6 +357,52 @@ export class AuthController {
     }
 
     return await this.accountService.getLoginMethods(userId);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  async forgotPassword(
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const input = parseRequest(
+      ForgotPasswordRequestSchema,
+      body,
+      'Please enter a valid registered email address.',
+    );
+    const originHeader =
+      typeof request.headers?.origin === 'string'
+        ? request.headers.origin
+        : undefined;
+
+    return await this.passwordResetService.requestReset(
+      input.email,
+      originHeader,
+    );
+  }
+
+  @Post('reset-password')
+  @HttpCode(200)
+  async resetPassword(@Body() body: unknown) {
+    const input = parseRequest(
+      ResetPasswordRequestSchema,
+      body,
+      'Invalid reset request. Use the link or 6-digit code from your email and a password of at least 8 characters.',
+    );
+
+    try {
+      return await this.passwordResetService.resetPassword({
+        email: input.email,
+        ...(input.code ? { code: input.code } : {}),
+        ...(input.token ? { token: input.token } : {}),
+        newPassword: input.newPassword,
+      });
+    } catch (error) {
+      if (error instanceof InvalidResetCodeError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 
   @Post('change-password')

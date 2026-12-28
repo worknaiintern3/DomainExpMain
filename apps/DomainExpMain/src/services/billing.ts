@@ -473,6 +473,27 @@ export async function recordFreeTrialDomainLookup(
 }
 
 export function useMobileBillingAccess() {
+  // Temporarily disabled payment / billing enforcement — grant full access without billing API calls
+  const canAccessDomainDetails = useCallback((_domainId?: string | null): boolean => true, []);
+  const canAccessServerDetails = useCallback((_serverId?: string | null): boolean => true, []);
+  const canAccessDomainLookup = useCallback((_domainName?: string | null): boolean => true, []);
+  const recordDomainLookup = useCallback(async (_domainName: string) => {}, []);
+  const refreshBillingAccess = useCallback(async () => {}, []);
+
+  return {
+    billingState: null as MyBillingStateResponse | null,
+    hasActivePlan: true,
+    freeTrial: null as MyBillingStateResponse['freeTrial'] | null,
+    freeTrialExpired: false,
+    canAccessDomainDetails,
+    canAccessServerDetails,
+    canAccessDomainLookup,
+    recordDomainLookup,
+    loading: false,
+    refreshBillingAccess,
+  };
+
+  /*
   const [billingState, setBillingState] = useState<MyBillingStateResponse | null>(
     () => cachedStateByUser.get(lastActiveUserKey) ?? null,
   );
@@ -573,4 +594,5 @@ export function useMobileBillingAccess() {
     loading,
     refreshBillingAccess: refresh,
   };
+  */
 }

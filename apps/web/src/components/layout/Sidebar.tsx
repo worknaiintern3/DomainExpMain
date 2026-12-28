@@ -33,7 +33,8 @@ const BASE_MAIN_NAV_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_NAV_ITEMS: NavItem[] = [
-  { id: 'billing', label: 'Subscription & Billing', path: '/billing', icon: 'credit_card' },
+  // Temporarily disabled payment / billing menu item
+  // { id: 'billing', label: 'Subscription & Billing', path: '/billing', icon: 'credit_card' },
   { id: 'security', label: 'Security', path: '/security', icon: 'shield_person' },
   { id: 'settings', label: 'Settings', path: '/settings', icon: 'settings' },
   { id: 'support', label: 'Help & Support', path: '/help', icon: 'help' },
