@@ -94,12 +94,15 @@ export class PasswordResetService {
   async requestReset(
     email: string,
     requestOrigin?: string,
+    client: 'web' | 'mobile' = 'web',
   ): Promise<{ success: true; message: string }> {
     const normalizedEmail = email.trim().toLowerCase();
     const genericResponse = {
       success: true as const,
       message:
-        'If an account with this email exists, a password reset link and 6-digit code have been sent to your registered email.',
+        client === 'mobile'
+          ? 'If an account with this email exists, a 6-digit password reset code has been sent to your registered email.'
+          : 'If an account with this email exists, a password reset link has been sent to your registered email.',
     };
 
     const collections = this.database.collections;
@@ -138,7 +141,7 @@ export class PasswordResetService {
     const baseUrl = this.resolveWebBaseUrl(requestOrigin);
     const resetLink = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}&email=${encodeURIComponent(normalizedEmail)}`;
 
-    await this.sendResetEmail(normalizedEmail, code, resetLink);
+    await this.sendResetEmail(normalizedEmail, code, resetLink, client);
     return genericResponse;
   }
 
@@ -234,6 +237,7 @@ export class PasswordResetService {
     toEmail: string,
     code: string,
     resetLink: string,
+    client: 'web' | 'mobile',
   ): Promise<void> {
     const host = process.env.SMTP_HOST?.trim();
     const user = process.env.SMTP_USER?.trim();
@@ -250,8 +254,11 @@ export class PasswordResetService {
         `SMTP credentials not configured (SMTP_HOST/SMTP_USER/SMTP_PASS). Cannot send password reset email to ${toEmail}.`,
       );
       if (process.env.NODE_ENV !== 'production') {
-        this.logger.warn(`[DEV ONLY] Password reset LINK for ${toEmail}: ${resetLink}`);
-        this.logger.warn(`[DEV ONLY] Password reset CODE for ${toEmail}: ${code}`);
+        if (client === 'mobile') {
+          this.logger.warn(`[DEV ONLY] Password reset CODE for ${toEmail}: ${code}`);
+        } else {
+          this.logger.warn(`[DEV ONLY] Password reset LINK for ${toEmail}: ${resetLink}`);
+        }
       }
       return;
     }
@@ -264,24 +271,63 @@ export class PasswordResetService {
         auth: { user, pass },
       });
 
-      const subject = 'DomainExpert — Reset Your Password';
-      const textBody = [
-        'Password Reset Request',
-        '======================',
-        '',
-        'We received a request to reset your DomainExpert password.',
-        '',
-        'Click the link below to reset your password:',
-        resetLink,
-        '',
-        `Or enter this 6-digit verification code in the app: ${code}`,
-        '',
-        'This link and code expire in 15 minutes.',
-        '',
-        'If you did not request a password reset, you can safely ignore this email.',
-      ].join('\n');
+      const isMobile = client === 'mobile';
+      const subject = isMobile
+        ? 'DomainExpert — Your Password Reset Code'
+        : 'DomainExpert — Reset Your Password';
 
-      const htmlBody = `
+      const textBody = isMobile
+        ? [
+            'Password Reset Verification Code',
+            '================================',
+            '',
+            'We received a request to reset your DomainExpert password from the mobile app.',
+            '',
+            `Your 6-digit verification code is: ${code}`,
+            '',
+            'This code expires in 15 minutes.',
+            '',
+            'If you did not request a password reset, you can safely ignore this email.',
+          ].join('\n')
+        : [
+            'Password Reset Request',
+            '======================',
+            '',
+            'We received a request to reset your DomainExpert password.',
+            '',
+            'Click the link below to reset your password:',
+            resetLink,
+            '',
+            'This link expires in 15 minutes.',
+            '',
+            'If you did not request a password reset, you can safely ignore this email.',
+          ].join('\n');
+
+      const htmlBody = isMobile
+        ? `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
+          <div style="background: #321E48; color: #D9FFF4; padding: 20px 24px;">
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #65DCD5; font-weight: 700;">DomainExpert Security</div>
+            <h2 style="margin: 6px 0 0; font-size: 20px;">Password Reset Code</h2>
+          </div>
+          <div style="padding: 24px; background: #ffffff; color: #1e293b;">
+            <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6;">
+              We received a request to reset the password for your DomainExpert account. Enter this 6-digit verification code in the mobile app:
+            </p>
+            <div style="margin: 22px 0; padding: 18px; border-radius: 12px; background: #f1f5f9; border: 1px solid #cbd5e1; text-align: center;">
+              <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">Verification Code</div>
+              <span style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${code}</span>
+            </div>
+            <p style="margin: 0 0 10px; font-size: 13px; color: #475569;">
+              This code will expire in <strong>15 minutes</strong>.
+            </p>
+            <p style="margin: 0; font-size: 12px; color: #64748b;">
+              If you did not request this, you can safely ignore this email — your password will remain unchanged.
+            </p>
+          </div>
+        </div>
+      `
+        : `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden;">
           <div style="background: #321E48; color: #D9FFF4; padding: 20px 24px;">
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #65DCD5; font-weight: 700;">DomainExpert Security</div>
@@ -300,12 +346,8 @@ export class PasswordResetService {
               Or copy and paste this link into your browser:<br />
               <a href="${resetLink}" style="color: #0284c7;">${resetLink}</a>
             </p>
-            <div style="margin: 18px 0; padding: 14px; border-radius: 12px; background: #f1f5f9; border: 1px solid #cbd5e1; text-align: center;">
-              <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;">Mobile App Verification Code</div>
-              <span style="font-size: 26px; font-weight: 800; letter-spacing: 6px; color: #0f172a; font-family: monospace;">${code}</span>
-            </div>
             <p style="margin: 0 0 10px; font-size: 13px; color: #475569;">
-              This link and code will expire in <strong>15 minutes</strong>.
+              This link will expire in <strong>15 minutes</strong>.
             </p>
             <p style="margin: 0; font-size: 12px; color: #64748b;">
               If you did not request this, you can safely ignore this email — your password will remain unchanged.
@@ -322,10 +364,10 @@ export class PasswordResetService {
         html: htmlBody,
       });
 
-      this.logger.log(`Password reset email sent to ${toEmail}`);
+      this.logger.log(`Password reset email (${client}) sent to ${toEmail}`);
     } catch (err: any) {
       this.logger.error(
-        `Failed to send password reset email to ${toEmail}: ${err?.message || err}`,
+        `Failed to send password reset email (${client}) to ${toEmail}: ${err?.message || err}`,
       );
     }
   }

@@ -83,6 +83,7 @@ export const ChangePasswordRequestSchema = z
 export const ForgotPasswordRequestSchema = z
   .object({
     email: EmailSchema,
+    client: z.enum(['web', 'mobile']).optional(),
   })
   .strict();
 

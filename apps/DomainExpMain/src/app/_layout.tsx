@@ -129,7 +129,6 @@ function NavigationRoot() {
           await Notifications.setNotificationChannelAsync('default', {
             name: 'General Notifications',
             importance: Notifications.AndroidImportance.MAX,
-            sound: 'default',
             vibrationPattern: [0, 250, 250, 250],
             lightColor: '#38bdf8',
             enableLights: true,
@@ -142,7 +141,6 @@ function NavigationRoot() {
             name: 'Asset Expiry Reminders',
             description: 'Notifications for domain, server, hosting, and SSL certificate expiry',
             importance: Notifications.AndroidImportance.MAX,
-            sound: 'default',
             vibrationPattern: [0, 250, 250, 250],
             lightColor: '#2563EB',
             enableLights: true,

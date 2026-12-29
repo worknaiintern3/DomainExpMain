@@ -378,6 +378,7 @@ export class AuthController {
     return await this.passwordResetService.requestReset(
       input.email,
       originHeader,
+      input.client ?? 'web',
     );
   }
 

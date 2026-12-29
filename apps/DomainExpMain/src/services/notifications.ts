@@ -66,7 +66,6 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
         await Notifications.setNotificationChannelAsync('default', {
           name: 'General Notifications',
           importance: Notifications.AndroidImportance.MAX,
-          sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#38bdf8',
           enableLights: true,
@@ -81,7 +80,6 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#2563EB',
-          sound: 'default',
           enableLights: true,
           enableVibrate: true,
           showBadge: true,
@@ -447,7 +445,6 @@ export async function sendLocalTestNotificationAsync(days: number): Promise<{
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#2563EB',
-          sound: 'default',
           enableLights: true,
           enableVibrate: true,
           showBadge: true,
@@ -464,7 +461,7 @@ export async function sendLocalTestNotificationAsync(days: number): Promise<{
       content: {
         title,
         body,
-        sound: 'default',
+        ...(Platform.OS === 'ios' ? { sound: 'default' } : {}),
         channelId: 'expiry-alerts',
         priority: Notifications.AndroidNotificationPriority.MAX,
         data: { url: '/alerts', days },

@@ -661,7 +661,7 @@ export async function requestPasswordReset(
   }
   return apiPost<{ success: boolean; message: string }>(
     '/auth/forgot-password',
-    { email: normalizedEmail },
+    { email: normalizedEmail, client: 'mobile' },
     { auth: false, retryOnUnauthorized: false },
   );
 }

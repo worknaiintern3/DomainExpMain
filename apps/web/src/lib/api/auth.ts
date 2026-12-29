@@ -66,7 +66,7 @@ export function forgotPasswordRequest(
 ): Promise<{ success: boolean; message: string }> {
   return apiPost<{ success: boolean; message: string }>(
     '/auth/forgot-password',
-    { email },
+    { email, client: 'web' },
     { auth: false, retryOnUnauthorized: false, ...(signal !== undefined ? { signal } : {}) },
   );
 }
