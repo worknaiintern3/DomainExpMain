@@ -88,7 +88,7 @@ export class PasswordResetService {
       return 'http://localhost:5173';
     }
 
-    return 'https://app.domainexprt.com';
+    return 'https://domainexprt.com';
   }
 
   async requestReset(
