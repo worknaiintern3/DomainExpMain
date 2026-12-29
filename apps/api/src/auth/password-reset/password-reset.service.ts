@@ -103,8 +103,14 @@ export class PasswordResetService {
     };
 
     const collections = this.database.collections;
-    const user = await collections.users.findOne({ email: normalizedEmail });
+    const user = await collections.users.findOne({
+      $or: [
+        { normalizedEmail },
+        { email: normalizedEmail },
+      ],
+    } as any);
     if (!user) {
+      this.logger.warn(`Password reset requested for unmatched email (no user found)`);
       return genericResponse;
     }
 
