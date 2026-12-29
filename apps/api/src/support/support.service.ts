@@ -126,7 +126,7 @@ export class SupportService {
 
     await cols.adminNotifications.insertOne(notification as any);
 
-    // Send email to support@worknai.in + optional webhook
+    // Send email to domainexp.info@gmail.com + optional webhook
     const emailResult = await this.emailService.sendTicketNotificationEmail(ticket);
     await cols.supportTickets.updateOne(
       { id: ticketId },

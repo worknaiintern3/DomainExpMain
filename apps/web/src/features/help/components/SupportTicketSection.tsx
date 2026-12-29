@@ -130,7 +130,7 @@ export const SupportTicketSection: React.FC = () => {
       setPriority('medium');
       setFeedback({
         type: 'success',
-        text: `Ticket ${created.ticketNumber} submitted! Sent to our Admin Panel and support@worknai.in.`,
+        text: `Ticket ${created.ticketNumber} submitted! Sent to our Admin Panel and domainexp.info@gmail.com.`,
       });
     } catch (err: any) {
       setFeedback({
@@ -158,17 +158,17 @@ export const SupportTicketSection: React.FC = () => {
           <p className="font-body-sm text-body-sm text-secondary mt-0.5">
             Tickets are delivered directly to our Admin Panel and{' '}
             <a
-              href="mailto:support@worknai.in"
+              href="mailto:domainexp.info@gmail.com"
               className="font-semibold text-[#43637E] underline underline-offset-2 hover:text-[#321E48]"
             >
-              support@worknai.in
+              domainexp.info@gmail.com
             </a>
             .
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#65DCD5]/40 bg-[#D9FFF4]/60 px-3 py-1 text-caption-xs font-semibold text-[#321E48]">
           <span className="h-2 w-2 rounded-full bg-[#65DCD5]" />
-          support@worknai.in
+          domainexp.info@gmail.com
         </span>
       </div>
 
