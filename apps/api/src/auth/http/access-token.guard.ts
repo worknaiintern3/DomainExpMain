@@ -24,7 +24,7 @@ export class AccessTokenGuard implements CanActivate {
     private readonly databaseService?: DatabaseService,
   ) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
+  canActivate(context: ExecutionContext): boolean | Promise<boolean> {
     const request = context
       .switchToHttp()
       .getRequest<AuthenticatedRequest>();
@@ -47,32 +47,47 @@ export class AccessTokenGuard implements CanActivate {
     }
 
     const cols = this.databaseService?.collections;
-    if (cols) {
-      const [user, session] = await Promise.all([
-        cols.users
-          .findOne({ id: principal.userId } as any, {
-            projection: { isSuspended: 1, suspendReason: 1 },
-          })
-          .catch(() => null),
-        cols.sessions
-          .findOne({ id: principal.sessionId } as any, {
-            projection: { revokedAt: 1 },
-          })
-          .catch(() => null),
-      ]);
+    if (!cols) {
+      request.authPrincipal = principal;
+      return true;
+    }
 
-      if ((user as any)?.isSuspended === true) {
-        const reason = (user as any)?.suspendReason;
-        throw new ForbiddenException(
-          reason
-            ? `Your account has been suspended: ${reason}`
-            : 'Your account has been suspended. Please contact support.',
-        );
-      }
+    return this.verifyActiveSessionAndAccount(cols, principal, request);
+  }
 
-      if (session && (session as any).revokedAt) {
-        throw new UnauthorizedException('Session has been revoked');
-      }
+  private async verifyActiveSessionAndAccount(
+    cols: NonNullable<DatabaseService['collections']>,
+    principal: NonNullable<AuthenticatedRequest['authPrincipal']>,
+    request: AuthenticatedRequest,
+  ): Promise<boolean> {
+    const [user, session] = await Promise.all([
+      cols.users
+        ? cols.users
+            .findOne({ id: principal.userId } as any, {
+              projection: { isSuspended: 1, suspendReason: 1 },
+            })
+            .catch(() => null)
+        : null,
+      cols.sessions
+        ? cols.sessions
+            .findOne({ id: principal.sessionId } as any, {
+              projection: { revokedAt: 1 },
+            })
+            .catch(() => null)
+        : null,
+    ]);
+
+    if ((user as any)?.isSuspended === true) {
+      const reason = (user as any)?.suspendReason;
+      throw new ForbiddenException(
+        reason
+          ? `Your account has been suspended: ${reason}`
+          : 'Your account has been suspended. Please contact support.',
+      );
+    }
+
+    if (session && (session as any).revokedAt) {
+      throw new UnauthorizedException('Session has been revoked');
     }
 
     request.authPrincipal = principal;
