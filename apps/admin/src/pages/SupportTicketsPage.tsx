@@ -81,7 +81,7 @@ export const SupportTicketsPage: React.FC = () => {
             Support Tickets
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Tickets raised from the mobile app and forwarded to <span className="font-semibold text-slate-700 dark:text-slate-200">domainexp.info@gmail.com</span>.
+            Tickets raised from the mobile app and forwarded to <span className="font-semibold text-slate-700 dark:text-slate-200">support@domainexprt.in</span>.
           </p>
         </div>
 

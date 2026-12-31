@@ -1404,7 +1404,7 @@ export default function MoreScreen() {
       setActiveModal(null);
       showFeedback(
         `Ticket ${created.ticketNumber} Raised`,
-        'Your ticket has been sent to the Admin Panel and our support team (domainexp.info@gmail.com).',
+        'Your ticket has been sent to the Admin Panel and our support team (support@domainexprt.in).',
         'success',
       );
     } catch (err: any) {
@@ -1490,7 +1490,7 @@ export default function MoreScreen() {
         iconBg: isDark ? 'rgba(14, 165, 233, 0.15)' : '#e0f2fe',
         iconColor: '#0ea5e9',
         label: 'Raise Ticket',
-        subtitle: 'Submit an issue or request to domainexp.info@gmail.com',
+        subtitle: 'Submit an issue or request to support@domainexprt.in',
         visible: true,
       },
       {
@@ -3492,7 +3492,7 @@ export default function MoreScreen() {
                 {(activeModal === 'raise_ticket' || activeModal === 'help') && (
                   <View style={styles.formGroup}>
                     <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                      Raise a support ticket. Our Admin Panel and support team (domainexp.info@gmail.com) will be notified immediately.
+                      Raise a support ticket. Our Admin Panel and support team (support@domainexprt.in) will be notified immediately.
                     </Text>
 
                     <Text style={[styles.label, { color: colors.textSecondary }]}>Category</Text>

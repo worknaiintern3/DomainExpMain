@@ -13,7 +13,7 @@ export class SupportEmailService {
 
   getAdminSupportEmail(): string {
     return (
-      process.env.SUPPORT_ADMIN_EMAIL?.trim() || 'domainexp.info@gmail.com'
+      process.env.SUPPORT_ADMIN_EMAIL?.trim() || 'support@domainexprt.in'
     );
   }
 

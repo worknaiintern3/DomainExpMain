@@ -126,7 +126,7 @@ export class SupportService {
 
     await cols.adminNotifications.insertOne(notification as any);
 
-    // Send email to domainexp.info@gmail.com + optional webhook
+    // Send email to support@domainexprt.in + optional webhook
     const emailResult = await this.emailService.sendTicketNotificationEmail(ticket);
     await cols.supportTickets.updateOne(
       { id: ticketId },
