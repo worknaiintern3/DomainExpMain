@@ -175,17 +175,68 @@ export const LabeledInput: React.FC<{
   onChange(value: string): void;
   type?: string;
   value: string;
-}> = ({ autoComplete, label, minLength, onChange, type = 'text', value }) => (
-  <label className="flex flex-col gap-1.5 text-label-md font-semibold text-[#321E48]">
-    {label}
-    <input
-      autoComplete={autoComplete}
-      className="h-12 rounded-xl border border-[#43637E]/30 bg-white px-3.5 text-body-md text-[#321E48] transition-colors placeholder:text-[#43637E]/60 focus:border-[#65DCD5] focus:ring-2 focus:ring-[#65DCD5]/35 focus-visible:outline-2 focus-visible:outline-[#65DCD5]"
-      minLength={minLength}
-      onChange={(event) => onChange(event.target.value)}
-      required
-      type={type}
-      value={value}
-    />
-  </label>
-);
+}> = ({ autoComplete, label, minLength, onChange, type = 'text', value }) => {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === 'password';
+  const inputType = isPassword && showPassword ? 'text' : type;
+
+  return (
+    <label className="flex flex-col gap-1.5 text-label-md font-semibold text-[#321E48]">
+      {label}
+      <div className="relative">
+        <input
+          autoComplete={autoComplete}
+          className={`h-12 w-full rounded-xl border border-[#43637E]/30 bg-white px-3.5 text-body-md text-[#321E48] transition-colors placeholder:text-[#43637E]/60 focus:border-[#65DCD5] focus:ring-2 focus:ring-[#65DCD5]/35 focus-visible:outline-2 focus-visible:outline-[#65DCD5] ${isPassword ? 'pr-11' : ''}`}
+          minLength={minLength}
+          onChange={(event) => onChange(event.target.value)}
+          required
+          type={inputType}
+          value={value}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            title={showPassword ? 'Hide password' : 'Show password'}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#43637E] transition-colors hover:bg-[#43637E]/10 hover:text-[#321E48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#65DCD5]"
+          >
+            {showPassword ? (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                <path d="m2 2 20 20" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        )}
+      </div>
+    </label>
+  );
+};

@@ -3427,8 +3427,14 @@ export default function MoreScreen() {
                           onPress={() => setShowCurrentPass((prev) => !prev)}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                           activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel={showCurrentPass ? 'Hide current password' : 'Show current password'}
                         >
-                          <Text style={styles.eyeBtnText}>{showCurrentPass ? '👁️' : '👁️‍🗨️'}</Text>
+                          <Ionicons
+                            name={showCurrentPass ? 'eye-off-outline' : 'eye-outline'}
+                            size={20}
+                            color={colors.textSecondary}
+                          />
                         </TouchableOpacity>
                       </View>
                     ) : null}
@@ -3451,8 +3457,14 @@ export default function MoreScreen() {
                         onPress={() => setShowNewPass((prev) => !prev)}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={showNewPass ? 'Hide new password' : 'Show new password'}
                       >
-                        <Text style={styles.eyeBtnText}>{showNewPass ? '👁️' : '👁️‍🗨️'}</Text>
+                        <Ionicons
+                          name={showNewPass ? 'eye-off-outline' : 'eye-outline'}
+                          size={20}
+                          color={colors.textSecondary}
+                        />
                       </TouchableOpacity>
                     </View>
 

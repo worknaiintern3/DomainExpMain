@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { requestPasswordReset, resetPasswordWithCode, EMAIL_REGEX } from '../../services/auth';
 import { Spacing } from '../../constants/theme';
 import { BrandLogo } from '../../components/ui/BrandLogo';
@@ -29,6 +30,7 @@ export default function ForgotPasswordScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -245,8 +247,14 @@ export default function ForgotPasswordScreen() {
                       onPress={() => setShowPassword((prev) => !prev)}
                       activeOpacity={0.7}
                       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      <Text style={styles.eyeToggleText}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
+                      <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={20}
+                        color="#475569"
+                      />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -265,10 +273,24 @@ export default function ForgotPasswordScreen() {
                         setConfirmPassword(text);
                         if (errorMessage) setErrorMessage(null);
                       }}
-                      secureTextEntry={!showPassword}
+                      secureTextEntry={!showConfirmPassword}
                       autoCapitalize="none"
                       autoCorrect={false}
                     />
+                    <TouchableOpacity
+                      style={styles.eyeToggleBtn}
+                      onPress={() => setShowConfirmPassword((prev) => !prev)}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    >
+                      <Ionicons
+                        name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={20}
+                        color="#475569"
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
 
