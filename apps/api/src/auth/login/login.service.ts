@@ -4,7 +4,7 @@ import {
   verifyPassword,
 } from '../crypto';
 import { normalizeRegistrationEmail } from '../registration/email-normalization';
-import { InvalidCredentialsError } from './login.errors';
+import { AccountSuspendedError, InvalidCredentialsError } from './login.errors';
 import type {
   LoginInput,
   LoginPasswordVerifier,
@@ -58,6 +58,10 @@ export class LoginService {
 
     if (!credential || !passwordMatches) {
       throw new InvalidCredentialsError();
+    }
+
+    if (credential.user.isSuspended) {
+      throw new AccountSuspendedError(credential.user.suspendReason);
     }
 
     const refreshToken = this.refreshTokenGenerator();

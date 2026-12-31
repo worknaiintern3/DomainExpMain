@@ -44,8 +44,10 @@ export class MongoLoginRepository implements LoginStore {
           displayName: user.displayName ?? null,
           email: user.email,
           id: user.id,
+          isSuspended: Boolean((user as any).isSuspended),
           normalizedEmail: user.normalizedEmail,
           platformRole: user.platformRole || 'USER',
+          suspendReason: (user as any).suspendReason ?? null,
           updatedAt: user.updatedAt,
         },
       };

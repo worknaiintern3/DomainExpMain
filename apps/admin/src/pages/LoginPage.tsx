@@ -107,7 +107,7 @@ export const LoginPage: React.FC = () => {
             disabled={loading}
             className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-all disabled:opacity-50 shadow-md shadow-blue-500/20 cursor-pointer"
           >
-            {loading ? 'Authenticating...' : 'Sign In with Backend'}
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
       </div>

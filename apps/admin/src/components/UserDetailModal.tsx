@@ -85,7 +85,9 @@ export const UserDetailModal: React.FC<Props> = ({
   const [copiedId, setCopiedId] = useState(false);
 
   // Management Form states
-  const [role, setRole] = useState<PlatformRole>(user.platformRole);
+  const [role, setRole] = useState<PlatformRole>(
+    String(user.platformRole || 'USER').toUpperCase() as PlatformRole,
+  );
   const [plan, setPlan] = useState<UserPlan>(user.plan);
   const [displayName, setDisplayName] = useState(user.displayName);
   const [suspendReason, setSuspendReason] = useState(user.suspendReason || '');
@@ -102,7 +104,7 @@ export const UserDetailModal: React.FC<Props> = ({
   // Synchronize initial user state & fetch detailed user data
   useEffect(() => {
     setCurrentUser(user);
-    setRole(user.platformRole);
+    setRole(String(user.platformRole || 'USER').toUpperCase() as PlatformRole);
     setPlan(user.plan);
     setDisplayName(user.displayName);
     setSuspendReason(user.suspendReason || '');
@@ -114,7 +116,7 @@ export const UserDetailModal: React.FC<Props> = ({
       .then((detailed) => {
         if (isMounted && detailed) {
           setCurrentUser(detailed);
-          setRole(detailed.platformRole);
+          setRole(String(detailed.platformRole || 'USER').toUpperCase() as PlatformRole);
           setPlan(detailed.plan);
           setDisplayName(detailed.displayName);
           setSuspendReason(detailed.suspendReason || '');
@@ -225,8 +227,10 @@ export const UserDetailModal: React.FC<Props> = ({
     e.preventDefault();
     if (!notifTitle.trim() || !notifMessage.trim()) return;
     setActionLoading(true);
+    setActionSuccessMsg(null);
+    setActionErrorMsg(null);
     try {
-      await adminClient.sendUserNotification(currentUser.id, {
+      const res = await adminClient.sendUserNotification(currentUser.id, {
         title: notifTitle.trim(),
         message: notifMessage.trim(),
         channel: notifChannel,
@@ -234,7 +238,27 @@ export const UserDetailModal: React.FC<Props> = ({
       setShowSendModal(false);
       setNotifTitle('');
       setNotifMessage('');
-      setActionSuccessMsg('Direct notification successfully dispatched to user.');
+      if (notifChannel !== 'email' && (res.devicesCount ?? 0) === 0) {
+        setActionErrorMsg(
+          'Saved to in-app history, but this user has no active registered mobile push device.',
+        );
+      } else if (notifChannel !== 'email' && (res.sentCount ?? 0) === 0) {
+        setActionErrorMsg(
+          res.error ||
+            `Notification saved, but push delivery failed for all ${res.devicesCount ?? 0} device(s).`,
+        );
+      } else {
+        setActionSuccessMsg(
+          `Direct notification dispatched (${res.sentCount ?? 0}/${res.devicesCount ?? 0} mobile push delivered).`,
+        );
+      }
+      // Refresh detail so notification history updates immediately
+      adminClient
+        .getUserById(currentUser.id)
+        .then((detailed) => {
+          if (detailed) setCurrentUser(detailed);
+        })
+        .catch(() => {});
     } catch (err: any) {
       setActionErrorMsg(err?.message || 'Failed to send notification');
     } finally {
@@ -1020,33 +1044,35 @@ export const UserDetailModal: React.FC<Props> = ({
 
                 {webData.domains && webData.domains.length > 0 ? (
                   <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="max-h-80 overflow-y-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-100/60 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+                    <div className="max-h-80 overflow-auto">
+                      <table className="w-full min-w-[640px] text-left text-xs">
+                        <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                           <tr>
-                            <th className="py-2.5 px-4">Domain Name</th>
-                            <th className="py-2.5 px-3">Registrar</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">SSL Certificate</th>
-                            <th className="py-2.5 px-3">Expires On</th>
+                            <th className="py-2.5 px-4 whitespace-nowrap">Domain Name</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Registrar</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">SSL Certificate</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Expires On</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
                           {webData.domains.map((dom) => (
                             <tr key={dom.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                              <td className="py-3 px-4 font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                                <span>{dom.domainName}</span>
-                                <a
-                                  href={`https://${dom.domainName}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-slate-400 hover:text-blue-500"
-                                >
-                                  <IconExternalLink size={12} />
-                                </a>
+                              <td className="py-3 px-4 font-semibold text-blue-600 dark:text-blue-400 max-w-[240px]">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="truncate" title={dom.domainName}>{dom.domainName}</span>
+                                  <a
+                                    href={`https://${dom.domainName}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-slate-400 hover:text-blue-500 shrink-0"
+                                  >
+                                    <IconExternalLink size={12} />
+                                  </a>
+                                </div>
                               </td>
-                              <td className="py-3 px-3 font-medium">{dom.registrarName}</td>
-                              <td className="py-3 px-3">
+                              <td className="py-3 px-3 font-medium whitespace-nowrap">{dom.registrarName}</td>
+                              <td className="py-3 px-3 whitespace-nowrap">
                                 <span
                                   className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                                     dom.status === 'active'
@@ -1103,24 +1129,24 @@ export const UserDetailModal: React.FC<Props> = ({
                     {webData.servers.map((srv) => (
                       <div
                         key={srv.id}
-                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 space-y-2"
+                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 space-y-2 min-w-0 overflow-hidden"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-slate-900 dark:text-white">{srv.name}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <span className="font-semibold text-xs text-slate-900 dark:text-white truncate min-w-0" title={srv.name}>{srv.name}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 shrink-0 whitespace-nowrap">
                             {srv.uptimePercent}% Uptime
                           </span>
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                          <span>IP: {srv.primaryIp || srv.host}</span>
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 min-w-0">
+                          <span className="truncate min-w-0" title={srv.primaryIp || srv.host}>IP: {srv.primaryIp || srv.host}</span>
                           {srv.providerLabel ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-sans font-medium">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-sans font-medium shrink-0 whitespace-nowrap">
                               {srv.providerLabel}
                             </span>
                           ) : null}
                         </div>
                         {srv.operatingSystem ? (
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-400 truncate">
                             OS: {srv.operatingSystem}
                           </div>
                         ) : null}
@@ -1201,54 +1227,55 @@ export const UserDetailModal: React.FC<Props> = ({
 
                 {webData.applications && webData.applications.length > 0 ? (
                 <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                  <div className="max-h-96 overflow-y-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100/60 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+                  <div className="max-h-96 overflow-auto">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                      <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                         <tr>
-                          <th className="py-2.5 px-4">Application</th>
-                          <th className="py-2.5 px-3">Kind / Stack</th>
-                          <th className="py-2.5 px-3">Primary URL</th>
-                          <th className="py-2.5 px-3">Deployment / Notes</th>
-                          <th className="py-2.5 px-3">Status</th>
-                          <th className="py-2.5 px-3">Created</th>
+                          <th className="py-2.5 px-4 whitespace-nowrap">Application</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Kind / Stack</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Primary URL</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Deployment / Notes</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Created</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
                         {webData.applications.map((app) => (
                           <tr key={app.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-white max-w-[180px] truncate" title={app.name}>
                               {app.name}
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-3 px-3 whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 uppercase">
                                 {app.kind || 'Web App'}
                               </span>
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-3 px-3 max-w-[220px]">
                               {app.primaryUrl ? (
                                 <a
                                   href={app.primaryUrl.startsWith('http') ? app.primaryUrl : `https://${app.primaryUrl}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-mono text-[11px]"
+                                  title={app.primaryUrl}
+                                  className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-mono text-[11px] min-w-0"
                                 >
-                                  <span>{app.primaryUrl}</span>
-                                  <IconExternalLink size={11} />
+                                  <span className="truncate">{app.primaryUrl}</span>
+                                  <IconExternalLink size={11} className="shrink-0" />
                                 </a>
                               ) : (
                                 <span className="text-slate-400 italic text-[11px]">No URL assigned</span>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-slate-500 dark:text-slate-400 text-[11px]">
+                            <td className="py-3 px-3 text-slate-500 dark:text-slate-400 text-[11px] max-w-[180px] truncate" title={app.notes || 'Production'}>
                               {app.notes || 'Production'}
                             </td>
-                            <td className="py-3 px-3">
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-1 w-fit">
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 inline-flex items-center gap-1 w-fit">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                 {app.state || 'Active'}
                               </span>
                             </td>
-                            <td className="py-3 px-3 text-slate-400 text-[11px] font-mono">
+                            <td className="py-3 px-3 text-slate-400 text-[11px] font-mono whitespace-nowrap">
                               {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : 'N/A'}
                             </td>
                           </tr>

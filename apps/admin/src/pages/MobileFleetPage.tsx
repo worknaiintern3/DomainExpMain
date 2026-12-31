@@ -24,7 +24,10 @@ export const MobileFleetPage: React.FC = () => {
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcastPlatform, setBroadcastPlatform] = useState<'all' | 'ios' | 'android'>('all');
   const [broadcastSending, setBroadcastSending] = useState(false);
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<{
+    type: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -79,15 +82,36 @@ export const MobileFleetPage: React.FC = () => {
         message: broadcastMessage.trim(),
         platform: broadcastPlatform,
       });
-      setSuccessBanner(
-        `Push broadcast "${broadcastTitle}" successfully transmitted to ${res.recipientsCount ?? allDevices.length} users (${res.devicesCount ?? allDevices.length} registered mobile devices).`,
-      );
+      const sentCount = res.sentCount ?? 0;
+      const failureCount = res.failureCount ?? 0;
+      const devicesCount = res.devicesCount ?? 0;
+      const recipientsCount = res.recipientsCount ?? 0;
+      if (devicesCount === 0) {
+        setSuccessBanner({
+          type: 'warning',
+          text: `Push campaign "${broadcastTitle}" saved, but 0 active registered devices were found for "${broadcastPlatform}".`,
+        });
+      } else if (sentCount === 0) {
+        setSuccessBanner({
+          type: 'error',
+          text: `Push broadcast "${broadcastTitle}" failed: 0 delivered, ${failureCount} failed across ${devicesCount} registered device(s).`,
+        });
+      } else {
+        setSuccessBanner({
+          type: 'success',
+          text: `Push broadcast "${broadcastTitle}" sent: ${sentCount} delivered, ${failureCount} failed across ${devicesCount} registered device(s) (${recipientsCount} user(s)).`,
+        });
+      }
       setShowBroadcastModal(false);
       setBroadcastTitle('');
       setBroadcastMessage('');
-      setTimeout(() => setSuccessBanner(null), 5000);
+      setTimeout(() => setSuccessBanner(null), 6000);
     } catch (err: any) {
-      alert(`Broadcast failed: ${err?.message}`);
+      setSuccessBanner({
+        type: 'error',
+        text: `Broadcast failed: ${err?.message || 'Unknown error'}`,
+      });
+      setTimeout(() => setSuccessBanner(null), 6000);
     } finally {
       setBroadcastSending(false);
     }
@@ -130,10 +154,18 @@ export const MobileFleetPage: React.FC = () => {
       </div>
 
       {successBanner ? (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between">
+        <div
+          className={`p-4 rounded-xl border text-xs flex items-center justify-between ${
+            successBanner.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : successBanner.type === 'warning'
+              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <span className="flex items-center gap-2">
             <IconCheckCircle size={16} />
-            {successBanner}
+            {successBanner.text}
           </span>
           <button onClick={() => setSuccessBanner(null)} className="font-bold">✕</button>
         </div>

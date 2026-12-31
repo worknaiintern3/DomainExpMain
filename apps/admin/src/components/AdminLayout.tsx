@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { AdminNotificationDto } from '@domainpulse/contracts';
 import { adminClient, ADMIN_SESSION_CHANGED_EVENT } from '../api/admin.client';
 import { useTheme } from '../context/ThemeContext';
@@ -586,25 +586,27 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
               {actualTheme === 'dark' ? <IconSun size={18} className="text-amber-400" /> : <IconMoon size={18} className="text-blue-600" />}
             </button>
 
-            {/* Auth / Manage Token Button */}
+            {/* Auth / Active Session Button */}
             <button
+              type="button"
               onClick={() => {
-                if (hasToken) {
+                if (adminClient.hasToken()) {
+                  setHasToken(true);
                   setShowSessionModal(true);
                 } else if (location.pathname !== '/login') {
-                  navigate('/login');
+                  navigate('/login', { state: { from: location } });
                 } else {
                   setShowAuthModal(true);
                 }
               }}
-              className={`text-xs px-3.5 py-1.5 rounded-xl border font-semibold transition-all flex items-center gap-1.5 ${
+              className={`text-xs px-3.5 py-1.5 rounded-xl border font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                 hasToken
                   ? 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800'
                   : 'bg-blue-600 text-white hover:bg-blue-500 shadow-sm shadow-blue-500/20'
               }`}
             >
               <IconKey size={13} />
-              <span>{hasToken ? 'Super Admin (Connected)' : '🔑 Sign In'}</span>
+              <span>{hasToken ? 'Super Admin (Connected)' : 'Sign In'}</span>
             </button>
 
             {hasToken ? (
@@ -635,12 +637,7 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
         <main className="flex-1 p-8 overflow-y-auto">
           <div className="max-w-7xl mx-auto">
             {hasToken || location.pathname === '/login' ? children : (
-              <section className="mx-auto my-12 max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4" aria-labelledby="admin-sign-in-heading">
-                <IconShield size={28} className="text-blue-500" />
-                <h1 id="admin-sign-in-heading" className="text-xl font-bold text-slate-900 dark:text-white">Sign in to Admin Center</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400" role="status">Sign in with your administrator account to view live data. If your session expired, sign in again.</p>
-                <button type="button" onClick={() => setShowAuthModal(true)} className="cursor-pointer rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">Sign in</button>
-              </section>
+              <Navigate to="/login" replace state={{ from: location }} />
             )}
           </div>
         </main>
@@ -653,7 +650,7 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <IconShield size={18} className="text-blue-500" />
-                Admin Authentication & Live Backend Link
+                Sign In
               </h2>
               <button
                 onClick={() => setShowAuthModal(false)}
@@ -702,7 +699,7 @@ export const AdminLayout: React.FC<Props> = ({ children }) => {
                   disabled={loading}
                   className="flex-1 py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-all disabled:opacity-50"
                 >
-                  {loading ? 'Authenticating...' : 'Sign In with Backend'}
+                  {loading ? 'Signing in...' : 'Sign In'}
                 </button>
               </div>
             </form>

@@ -7,6 +7,19 @@ export class InvalidCredentialsError extends Error {
   }
 }
 
+export class AccountSuspendedError extends Error {
+  readonly code = 'ACCOUNT_SUSPENDED';
+
+  constructor(reason?: string | null) {
+    super(
+      reason
+        ? `Your account has been suspended: ${reason}`
+        : 'Your account has been suspended. Please contact support.',
+    );
+    this.name = 'AccountSuspendedError';
+  }
+}
+
 export class LoginPersistenceError extends Error {
   readonly code = 'LOGIN_PERSISTENCE_ERROR';
 

@@ -8,8 +8,10 @@ export interface LoginUser {
   readonly displayName: string | null;
   readonly email: string;
   readonly id: string;
+  readonly isSuspended?: boolean;
   readonly normalizedEmail: string;
   readonly platformRole?: string;
+  readonly suspendReason?: string | null;
   readonly updatedAt: Date;
 }
 

@@ -7,15 +7,15 @@ export const MobileFeatureFlagsPage: React.FC = () => {
   const [flags, setFlags] = useState<MobileFeatureFlag[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadFlags = async () => {
     try {
       setIsLoading(true);
       const data = await adminClient.getFeatures();
       setFlags(data);
-    } catch {
-      // Handled in client fallback
+    } catch (err: any) {
+      setToast({ type: 'error', text: err?.message || 'Failed to load mobile feature flags' });
     } finally {
       setIsLoading(false);
     }
@@ -34,11 +34,11 @@ export const MobileFeatureFlagsPage: React.FC = () => {
       setFlags((prev) =>
         prev.map((f) => (f.key === key ? { ...f, enabled: updated.enabled } : f)),
       );
-      setToast(`Feature flag '${key}' turned ${updated.enabled ? 'ON' : 'OFF'}`);
+      setToast({ type: 'success', text: `Feature flag '${key}' turned ${updated.enabled ? 'ON' : 'OFF'}` });
       setTimeout(() => setToast(null), 3000);
-    } catch {
-      setToast(`Failed to update feature '${key}'`);
-      setTimeout(() => setToast(null), 3000);
+    } catch (err: any) {
+      setToast({ type: 'error', text: err?.message || `Failed to update feature '${key}'` });
+      setTimeout(() => setToast(null), 4000);
     } finally {
       setUpdatingKey(null);
     }
@@ -71,9 +71,15 @@ export const MobileFeatureFlagsPage: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+        <div
+          className={`p-4 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+            toast.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <IconCheckCircle size={16} />
-          {toast}
+          {toast.text}
         </div>
       )}
 

@@ -23,6 +23,7 @@ import type {
   UpdateMobileFeatureFlagRequest,
 } from '@domainpulse/contracts';
 
+import { ObjectId } from 'mongodb';
 import { DatabaseService } from '../database/database.service';
 import { PushSenderService } from '../notifications/push-sender.service';
 
@@ -390,23 +391,37 @@ export class MobileAdminService {
     if (!cols) throw new Error('MongoDB collections not available');
 
     const rows = await cols.mobileAppVersions.find({}).toArray();
-    if (rows.length === 0) {
-      const now = new Date();
-      const defaults = [
-        {
-          id: randomUUID(),
-          platform: 'all',
-          minimumVersion: '1.0.0',
-          latestVersion: '1.0.0',
-          forceUpdate: false,
-          updateUrl: null,
-          releaseNotes: 'Initial release',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ];
-      await cols.mobileAppVersions.insertMany(defaults as any);
-      return defaults;
+    // Always ensure both 'android' and 'ios' version policies exist
+    const now = new Date();
+    const defaults: MobileAppVersionTable[] = [
+      {
+        id: randomUUID(),
+        platform: 'android',
+        minimumVersion: '1.0.0',
+        latestVersion: '1.0.12',
+        forceUpdate: false,
+        updateUrl: null,
+        releaseNotes: 'Initial Android release',
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: randomUUID(),
+        platform: 'ios',
+        minimumVersion: '1.0.0',
+        latestVersion: '1.0.0',
+        forceUpdate: false,
+        updateUrl: null,
+        releaseNotes: 'Initial iOS release',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    const existingPlatforms = new Set(rows.map((r: any) => String(r.platform || '').toLowerCase()));
+    const missing = defaults.filter((d) => !existingPlatforms.has(d.platform));
+    if (missing.length > 0) {
+      await cols.mobileAppVersions.insertMany(missing as any);
+      return [...rows, ...missing];
     }
     return rows;
   }
@@ -420,17 +435,33 @@ export class MobileAdminService {
     const cols = this.databaseService.collections;
     if (!cols) throw new Error('MongoDB collections not available');
 
-    await this.getVersions(); // Ensure defaults exist
+    const now = new Date();
     const updateSet: any = {
       ...(input.minimumVersion !== undefined ? { minimumVersion: input.minimumVersion } : {}),
       ...(input.latestVersion !== undefined ? { latestVersion: input.latestVersion } : {}),
       ...(input.forceUpdate !== undefined ? { forceUpdate: input.forceUpdate } : {}),
       ...(input.updateUrl !== undefined ? { updateUrl: input.updateUrl } : {}),
       ...(input.releaseNotes !== undefined ? { releaseNotes: input.releaseNotes } : {}),
-      updatedAt: new Date(),
+      updatedAt: now,
     };
 
-    await cols.mobileAppVersions.updateOne({ platform }, { $set: updateSet });
+    await cols.mobileAppVersions.updateOne(
+      { platform },
+      {
+        $set: updateSet,
+        $setOnInsert: {
+          id: randomUUID(),
+          platform,
+          minimumVersion: input.minimumVersion ?? '1.0.0',
+          latestVersion: input.latestVersion ?? '1.0.0',
+          forceUpdate: input.forceUpdate ?? false,
+          updateUrl: input.updateUrl ?? null,
+          releaseNotes: input.releaseNotes ?? null,
+          createdAt: now,
+        },
+      },
+      { upsert: true },
+    );
     const updated = await cols.mobileAppVersions.findOne({ platform });
     if (!updated) {
       throw new NotFoundException(`Version policy for platform '${platform}' not found`);
@@ -513,8 +544,16 @@ export class MobileAdminService {
       updatedAt: new Date(),
     };
 
-    await cols.mobileAnnouncements.updateOne({ id }, { $set: updateSet });
-    const updated = await cols.mobileAnnouncements.findOne({ id });
+    const idFilter: any = {
+      $or: [
+        { id },
+        { _id: id },
+        ...(ObjectId.isValid(id) ? [{ _id: new ObjectId(id) }] : []),
+      ],
+    };
+
+    await cols.mobileAnnouncements.updateOne(idFilter, { $set: updateSet });
+    const updated = await cols.mobileAnnouncements.findOne(idFilter);
     if (!updated) {
       throw new NotFoundException(`Announcement '${id}' not found`);
     }
@@ -544,7 +583,15 @@ export class MobileAdminService {
     const cols = this.databaseService.collections;
     if (!cols) throw new Error('MongoDB collections not available');
 
-    const res = await cols.mobileAnnouncements.deleteOne({ id });
+    const idFilter: any = {
+      $or: [
+        { id },
+        { _id: id },
+        ...(ObjectId.isValid(id) ? [{ _id: new ObjectId(id) }] : []),
+      ],
+    };
+
+    const res = await cols.mobileAnnouncements.deleteOne(idFilter);
     if ((res.deletedCount ?? 0) === 0) {
       throw new NotFoundException(`Announcement '${id}' not found`);
     }
@@ -739,15 +786,20 @@ export class MobileAdminService {
             const p = paMap.get(s.providerAccountId);
             return {
               id: s.id,
-              name: s.name || s.hostname || 'VPS Server',
-              host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Dynamic IP',
+              name: s.name || s.hostname || 'App Server',
+              host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Unassigned',
               primaryIp: s.primaryIp,
               hostname: s.hostname,
-              operatingSystem: s.operatingSystem || 'Ubuntu Linux',
+              operatingSystem: s.operatingSystem || 'Unknown OS',
               serverKind: s.serverKind || 'vps',
-              providerLabel: p?.label || (s.serverKind === 'aws' ? 'AWS EC2' : 'Hostinger VPS'),
-              status: s.inventoryState === 'ARCHIVED' ? 'archived' : (s.status || 'healthy'),
-              uptimePercent: s.uptimePercent || 99.98,
+              providerLabel: p?.label || p?.providerKey || 'Manual / Unlinked',
+              status:
+                s.inventoryState === 'ARCHIVED'
+                  ? 'archived'
+                  : typeof s.status === 'string' && s.status.trim()
+                  ? s.status.trim().toLowerCase()
+                  : 'unknown',
+              uptimePercent: typeof s.uptimePercent === 'number' ? s.uptimePercent : null,
               workspaceId: s.workspaceId,
               lastSeenAt: s.lastSeenAt || s.updatedAt,
             };
@@ -871,8 +923,8 @@ export class MobileAdminService {
       userOrders,
     ] = await Promise.all([
       cols.workspaces.find({ id: { $in: allWsIds } }).toArray().catch(() => []),
-      cols.domains?.find({ workspaceId: { $in: allWsIds } } as any).toArray().catch(() => []) || [],
-      cols.servers?.find({ workspaceId: { $in: allWsIds } } as any).toArray().catch(() => []) || [],
+      cols.domains?.find({ $or: [{ workspaceId: { $in: allWsIds } }, { userId: user.id }] } as any).toArray().catch(() => []) || [],
+      cols.servers?.find({ $or: [{ workspaceId: { $in: allWsIds } }, { userId: user.id }] } as any).toArray().catch(() => []) || [],
       cols.websiteApplications?.find({ $or: [{ workspaceId: { $in: allWsIds } }, { userId: user.id }] } as any).toArray().catch(() => []) || [],
       cols.providerAccounts?.find({ $or: [{ workspaceId: { $in: allWsIds } }, { userId: user.id }] } as any).toArray().catch(() => []) || [],
       cols.notificationDeviceTokens?.find({ userId: user.id } as any).toArray().catch(() => []) || [],
@@ -996,15 +1048,20 @@ export class MobileAdminService {
           const p = paMap.get(s.providerAccountId);
           return {
             id: s.id,
-            name: s.name || s.hostname || 'Production VPS',
-            host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Dynamic IP',
+            name: s.name || s.hostname || 'App Server',
+            host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Unassigned',
             primaryIp: s.primaryIp,
             hostname: s.hostname,
-            operatingSystem: s.operatingSystem || 'Ubuntu Linux',
+            operatingSystem: s.operatingSystem || 'Unknown OS',
             serverKind: s.serverKind || 'vps',
-            providerLabel: p?.label || (s.serverKind === 'aws' ? 'AWS EC2' : 'Hostinger VPS'),
-            status: s.inventoryState === 'ARCHIVED' ? 'archived' : (s.status || 'healthy'),
-            uptimePercent: s.uptimePercent || 99.98,
+            providerLabel: p?.label || p?.providerKey || 'Manual / Unlinked',
+            status:
+              s.inventoryState === 'ARCHIVED'
+                ? 'archived'
+                : typeof s.status === 'string' && s.status.trim()
+                ? s.status.trim().toLowerCase()
+                : 'unknown',
+            uptimePercent: typeof s.uptimePercent === 'number' ? s.uptimePercent : null,
             workspaceId: s.workspaceId,
             lastSeenAt: s.lastSeenAt || s.updatedAt,
           };
@@ -1110,6 +1167,13 @@ export class MobileAdminService {
     };
 
     await cols.users.updateOne({ id: userId } as any, { $set: updateSet });
+    // Immediately revoke all active sessions whenever an account is suspended
+    if (isSuspendedVal === true) {
+      await cols.sessions.updateMany(
+        { userId, revokedAt: null } as any,
+        { $set: { revokedAt: new Date(), updatedAt: new Date() } },
+      ).catch(() => null);
+    }
     await this.logAudit('UPDATE_USER', `users:${userId}`, data, adminUserId, ipAddress);
     return await this.getUserDetail(userId);
   }
@@ -1122,26 +1186,35 @@ export class MobileAdminService {
     const cols = this.databaseService.collections;
     if (!cols) throw new Error('MongoDB collections not available');
 
-    const filter: any = { isActive: true };
+    const filter: any = { isActive: { $ne: false } };
     if (data.platform && data.platform !== 'all') {
-      filter.platform = data.platform;
+      filter.platform = { $regex: `^${data.platform}$`, $options: 'i' };
     }
     const tokens = (await cols.notificationDeviceTokens?.find(filter).toArray().catch(() => [])) || [];
     const userIds = [...new Set(tokens.map((t: any) => t.userId).filter(Boolean))];
 
     // Dispatch real Expo Push Notification to all active fleet devices
     const pushTargets = tokens.map((t: any) => t.token).filter(Boolean);
+    let sentCount = 0;
+    let failureCount = 0;
     if (pushTargets.length > 0 && this.pushSender) {
-      await this.pushSender.sendPushNotifications([
-        {
-          to: pushTargets,
-          title: data.title,
-          body: data.message,
-          data: { route: '/alerts', type: 'fleet_broadcast' },
-          channelId: 'default',
-          priority: 'high',
-        },
-      ]).catch((err) => console.error('Error dispatching fleet push broadcast:', err));
+      try {
+        const sendRes = await this.pushSender.sendPushNotifications([
+          {
+            to: pushTargets,
+            title: data.title,
+            body: data.message,
+            data: { route: '/alerts', type: 'fleet_broadcast' },
+            channelId: 'default',
+            priority: 'high',
+          },
+        ]);
+        sentCount = sendRes.successfulCount;
+        failureCount = sendRes.failureCount;
+      } catch (err) {
+        failureCount = pushTargets.length;
+        console.error('Error dispatching fleet push broadcast:', err);
+      }
     }
 
     const now = new Date();
@@ -1191,8 +1264,14 @@ export class MobileAdminService {
       await cols.mobileAnnouncements?.insertOne(announcementRecord as any).catch(() => null);
     }
 
-    await this.logAudit('BROADCAST_PUSH_NOTIFICATION', 'mobile_fleet', { ...data, recipientsCount: userIds.length }, adminUserId, ipAddress);
-    return { success: true, recipientsCount: userIds.length, devicesCount: tokens.length };
+    await this.logAudit('BROADCAST_PUSH_NOTIFICATION', 'mobile_fleet', { ...data, recipientsCount: userIds.length, devicesCount: tokens.length, sentCount, failureCount }, adminUserId, ipAddress);
+    return {
+      success: true,
+      recipientsCount: userIds.length,
+      devicesCount: tokens.length,
+      sentCount,
+      failureCount,
+    };
   }
 
   async revokeUserSessions(userId: string, adminUserId?: string, ipAddress?: string) {
@@ -1218,22 +1297,43 @@ export class MobileAdminService {
     if (!cols) throw new Error('MongoDB collections not available');
 
     // Dispatch real Expo Push Notification to this user's active devices
-    const userTokens = (await cols.notificationDeviceTokens?.find({ userId, isActive: true }).toArray().catch(() => [])) || [];
+    const userTokens = (await cols.notificationDeviceTokens?.find({ userId, isActive: { $ne: false } }).toArray().catch(() => [])) || [];
     const pushTargets = userTokens.map((t: any) => t.token).filter(Boolean);
-    if (pushTargets.length > 0 && this.pushSender) {
-      await this.pushSender.sendPushNotifications([
-        {
-          to: pushTargets,
-          title: data.title,
-          body: data.message,
-          data: { route: '/alerts', type: 'user_notification' },
-          channelId: 'default',
-          priority: 'high',
-        },
-      ]).catch((err) => console.error('Error dispatching user push notification:', err));
+    let sentCount = 0;
+    let failureCount = 0;
+    let pushError: string | undefined;
+    if (pushTargets.length > 0 && this.pushSender && data.channel !== 'email') {
+      try {
+        const sendRes = await this.pushSender.sendPushNotifications([
+          {
+            to: pushTargets,
+            title: data.title,
+            body: data.message,
+            data: { route: '/alerts', type: 'user_notification' },
+            channelId: 'default',
+            priority: 'high',
+          },
+        ]);
+        sentCount = sendRes.successfulCount;
+        failureCount = sendRes.failureCount;
+        const firstErr = sendRes.tickets.find((t) => t.status === 'error')?.error;
+        if (sentCount === 0 && firstErr) pushError = firstErr;
+      } catch (err: any) {
+        failureCount = pushTargets.length;
+        pushError = err?.message || 'Push delivery failed';
+        console.error('Error dispatching user push notification:', err);
+      }
     }
 
     const now = new Date();
+    const deliveryStatus =
+      data.channel === 'email'
+        ? 'queued'
+        : sentCount > 0
+        ? 'delivered'
+        : pushTargets.length === 0
+        ? 'no_device'
+        : 'failed';
     const historyItem = {
       id: randomUUID(),
       userId,
@@ -1246,7 +1346,7 @@ export class MobileAdminService {
       body: data.message,
       message: data.message,
       channel: data.channel || 'all',
-      status: 'delivered',
+      status: deliveryStatus,
       isRead: false,
       readAt: null,
       createdAt: now,
@@ -1254,8 +1354,15 @@ export class MobileAdminService {
     };
 
     await cols.notificationHistory?.insertOne(historyItem as any).catch(() => null);
-    await this.logAudit('SEND_USER_NOTIFICATION', `users:${userId}`, data, adminUserId, ipAddress);
-    return { success: true, item: historyItem };
+    await this.logAudit('SEND_USER_NOTIFICATION', `users:${userId}`, { ...data, sentCount, failureCount, devicesCount: pushTargets.length }, adminUserId, ipAddress);
+    return {
+      success: true,
+      item: historyItem,
+      sentCount,
+      failureCount,
+      devicesCount: pushTargets.length,
+      ...(pushError ? { error: pushError } : {}),
+    };
   }
 
   async deleteUser(userId: string, adminUserId?: string, ipAddress?: string) {
@@ -1466,24 +1573,36 @@ export class MobileAdminService {
       if (u.personalWorkspaceId) wsOwnerMap.set(u.personalWorkspaceId, u);
     }
 
+    const userById = new Map<string, any>();
+    for (const u of users) {
+      userById.set(u.id, u);
+    }
+
     let mapped = servers.map((s: any) => {
-      const owner = wsOwnerMap.get(s.workspaceId);
+      const owner = wsOwnerMap.get(s.workspaceId) || (s.userId ? userById.get(s.userId) : undefined);
       const p = paMap.get(s.providerAccountId);
+      const rawStatus =
+        s.inventoryState === 'ARCHIVED'
+          ? 'archived'
+          : typeof s.status === 'string' && s.status.trim()
+          ? s.status.trim().toLowerCase()
+          : 'unknown';
 
       return {
         id: s.id,
         name: s.name || s.hostname || 'App Server',
-        host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Dynamic IP',
-        primaryIp: s.primaryIp,
-        hostname: s.hostname,
-        operatingSystem: s.operatingSystem || 'Ubuntu Linux',
+        host: s.primaryIp || s.hostname || s.host || s.ipAddress || 'Unassigned',
+        primaryIp: s.primaryIp || null,
+        hostname: s.hostname || null,
+        operatingSystem: s.operatingSystem || 'Unknown OS',
         serverKind: s.serverKind || 'vps',
-        providerLabel: p?.label || (s.serverKind === 'aws' ? 'AWS EC2' : 'Hostinger VPS'),
-        ownerEmail: owner?.email || 'System / Platform',
-        ownerName: owner?.displayName || owner?.email?.split('@')[0] || 'DomainExpert Admin',
+        providerLabel: p?.label || p?.providerKey || 'Manual / Unlinked',
+        ownerEmail: owner?.email || 'Unassigned',
+        ownerName: owner?.displayName || owner?.email?.split('@')[0] || 'Unassigned',
         ownerUserId: owner?.id || null,
-        status: s.inventoryState === 'ARCHIVED' ? 'archived' : (s.status || 'healthy'),
-        uptimePercent: s.uptimePercent || 99.98,
+        status: rawStatus,
+        uptimePercent: typeof s.uptimePercent === 'number' ? s.uptimePercent : null,
+        lastSeenAt: s.lastSeenAt || s.updatedAt || s.createdAt || null,
         createdAt: s.createdAt,
       };
     });

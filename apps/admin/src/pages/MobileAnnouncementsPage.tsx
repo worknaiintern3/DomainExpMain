@@ -34,7 +34,7 @@ export const MobileAnnouncementsPage: React.FC = () => {
   const [pushBroadcasts, setPushBroadcasts] = useState<PushBroadcastRecord[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Active view tab: Announcement or Direct Push
   const [activeTab, setActiveTab] = useState<'announcement' | 'direct_push'>('announcement');
@@ -196,15 +196,16 @@ export const MobileAnnouncementsPage: React.FC = () => {
       setMessage('');
       setActionUrl('');
       setActionLabel('');
-      setToast(
-        sendPushWithAnnouncement
+      setToast({
+        type: 'success',
+        text: sendPushWithAnnouncement
           ? '✓ Announcement published to mobile home screen & push alert dispatched to devices!'
           : '✓ Announcement published to mobile home screen!',
-      );
+      });
       setTimeout(() => setToast(null), 4000);
       loadData();
     } catch (err: any) {
-      setToast(err?.message || 'Failed to publish announcement');
+      setToast({ type: 'error', text: err?.message || 'Failed to publish announcement' });
       setTimeout(() => setToast(null), 4000);
     } finally {
       setIsSubmitting(false);
@@ -246,12 +247,13 @@ export const MobileAnnouncementsPage: React.FC = () => {
 
       setDirectPushTitle('');
       setDirectPushMessage('');
-      setToast(
-        `✓ Push notification transmitted to ${res?.recipientsCount ?? 'all'} users (${res?.devicesCount ?? 'all'} active devices)!`,
-      );
+      setToast({
+        type: 'success',
+        text: `✓ Push notification transmitted to ${res?.recipientsCount ?? 0} users (${res?.sentCount ?? 0}/${res?.devicesCount ?? 0} active devices delivered)!`,
+      });
       setTimeout(() => setToast(null), 4000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to transmit push broadcast');
+      setToast({ type: 'error', text: err?.message || 'Failed to transmit push broadcast' });
       setTimeout(() => setToast(null), 4000);
     } finally {
       setIsBroadcastingPush(false);
@@ -270,12 +272,13 @@ export const MobileAnnouncementsPage: React.FC = () => {
         message: item.message,
         platform: 'all',
       });
-      setToast(
-        `✓ Push notification re-sent to ${res.recipientsCount ?? 'all'} users (${res.devicesCount ?? 'all'} registered devices)!`,
-      );
+      setToast({
+        type: 'success',
+        text: `✓ Push notification re-sent to ${res.recipientsCount ?? 0} users (${res.sentCount ?? 0}/${res.devicesCount ?? 0} registered devices delivered)!`,
+      });
       setTimeout(() => setToast(null), 4000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to re-send push notification');
+      setToast({ type: 'error', text: err?.message || 'Failed to re-send push notification' });
       setTimeout(() => setToast(null), 4000);
     } finally {
       setResendingId(null);
@@ -293,12 +296,13 @@ export const MobileAnnouncementsPage: React.FC = () => {
         message: item.message,
         platform: item.platform,
       });
-      setToast(
-        `✓ Push notification re-sent to ${res.recipientsCount ?? 'all'} users (${res.devicesCount ?? 'all'} registered devices)!`,
-      );
+      setToast({
+        type: 'success',
+        text: `✓ Push notification re-sent to ${res.recipientsCount ?? 0} users (${res.sentCount ?? 0}/${res.devicesCount ?? 0} registered devices delivered)!`,
+      });
       setTimeout(() => setToast(null), 4000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to re-send push notification');
+      setToast({ type: 'error', text: err?.message || 'Failed to re-send push notification' });
       setTimeout(() => setToast(null), 4000);
     } finally {
       setResendingId(null);
@@ -315,10 +319,13 @@ export const MobileAnnouncementsPage: React.FC = () => {
       setAnnouncements((prev) =>
         prev.map((a) => (a.id === item.id ? { ...a, isActive: updated.isActive } : a)),
       );
-      setToast(`Announcement banner ${updated.isActive ? 'activated' : 'paused'}.`);
+      setToast({
+        type: 'success',
+        text: `Announcement banner ${updated.isActive ? 'activated' : 'paused'}.`,
+      });
       setTimeout(() => setToast(null), 3000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to update status');
+      setToast({ type: 'error', text: err?.message || 'Failed to update status' });
       setTimeout(() => setToast(null), 3000);
     } finally {
       setTogglingId(null);
@@ -334,10 +341,10 @@ export const MobileAnnouncementsPage: React.FC = () => {
       setDeletingId(id);
       await adminClient.deleteAnnouncement(id);
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-      setToast('✓ In-app announcement deleted successfully');
+      setToast({ type: 'success', text: '✓ In-app announcement deleted successfully' });
       setTimeout(() => setToast(null), 3000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to delete announcement');
+      setToast({ type: 'error', text: err?.message || 'Failed to delete announcement' });
       setTimeout(() => setToast(null), 3000);
     } finally {
       setDeletingId(null);
@@ -369,7 +376,7 @@ export const MobileAnnouncementsPage: React.FC = () => {
         }
       } catch {}
 
-      setToast('✓ Push notification removed from history');
+      setToast({ type: 'success', text: '✓ Push notification removed from history' });
       setTimeout(() => setToast(null), 3000);
     } finally {
       setDeletingId(null);
@@ -429,11 +436,12 @@ export const MobileAnnouncementsPage: React.FC = () => {
         setAnnouncements((prev) =>
           prev.map((a) => (a.id === editingItem.item.id ? { ...a, ...updated } : a)),
         );
-        setToast(
-          editResendPush
+        setToast({
+          type: 'success',
+          text: editResendPush
             ? '✓ Announcement updated & push notification re-broadcasted!'
             : '✓ Announcement updated successfully!',
-        );
+        });
       } else {
         // Edit Push Notification
         const updatedRecord: PushBroadcastRecord = {
@@ -461,17 +469,18 @@ export const MobileAnnouncementsPage: React.FC = () => {
           return next;
         });
 
-        setToast(
-          editResendPush
+        setToast({
+          type: 'success',
+          text: editResendPush
             ? '✓ Push notification updated & re-dispatched to devices!'
             : '✓ Push notification updated in history!',
-        );
+        });
       }
 
       setEditingItem(null);
       setTimeout(() => setToast(null), 4000);
     } catch (err: any) {
-      setToast(err?.message || 'Failed to update');
+      setToast({ type: 'error', text: err?.message || 'Failed to update' });
       setTimeout(() => setToast(null), 4000);
     } finally {
       setIsSavingEdit(false);
@@ -549,9 +558,15 @@ export const MobileAnnouncementsPage: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2 shadow-sm animate-fade-in">
+        <div
+          className={`p-4 rounded-xl border text-xs font-medium flex items-center gap-2 shadow-sm animate-fade-in ${
+            toast.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <IconCheckCircle size={16} />
-          {toast}
+          {toast.text}
         </div>
       )}
 

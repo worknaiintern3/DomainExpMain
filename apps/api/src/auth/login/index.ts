@@ -1,4 +1,5 @@
 export {
+  AccountSuspendedError,
   InvalidCredentialsError,
   LoginPersistenceError,
 } from './login.errors';

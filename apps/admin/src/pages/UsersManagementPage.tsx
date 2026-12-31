@@ -19,7 +19,7 @@ import {
   IconUsers,
 } from '../components/Icons';
 import { UserDetailModal } from '../components/UserDetailModal';
-import type { PlatformUser } from '../types/admin.types';
+import type { PlatformStats, PlatformUser } from '../types/admin.types';
 
 export const UsersManagementPage: React.FC = () => {
   const navigate = useNavigate();
@@ -30,6 +30,7 @@ export const UsersManagementPage: React.FC = () => {
   const currentTab = (searchParams.get('tab') as 'web' | 'mobile' | 'all') || 'all';
 
   const [users, setUsers] = useState<PlatformUser[]>([]);
+  const [platformStats, setPlatformStats] = useState<PlatformStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,11 +55,13 @@ export const UsersManagementPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      // Always fetch all users so tab counts (All / Website / Mobile) stay accurate on every tab
-      const data = await adminClient.getUsers({
-        type: 'all',
-      });
+      // Always fetch all users + authoritative platform stats so all tab & KPI counts stay accurate
+      const [data, stats] = await Promise.all([
+        adminClient.getUsers({ type: 'all' }),
+        adminClient.getPlatformStats().catch(() => null),
+      ]);
       setUsers(data);
+      if (stats) setPlatformStats(stats);
     } catch (err: any) {
       if (err?.message?.includes('Authentication required') || !adminClient.hasToken()) {
         navigate('/login', { replace: true, state: { from: location } });
@@ -165,18 +168,18 @@ export const UsersManagementPage: React.FC = () => {
     });
 
     return {
-      totalWebUsers: webUsers.length,
-      totalDomains,
-      totalServers,
-      totalApplications,
-      totalProviders,
-      totalMobileUsers: mobileUsers.length,
-      iosCount,
-      androidCount,
+      totalWebUsers: platformStats?.webUsersCount ?? webUsers.length,
+      totalDomains: platformStats?.totalDomains ?? totalDomains,
+      totalServers: platformStats?.totalServers ?? totalServers,
+      totalApplications: platformStats?.totalApplications ?? totalApplications,
+      totalProviders: platformStats?.totalProviders ?? totalProviders,
+      totalMobileUsers: platformStats?.mobileUsersCount ?? mobileUsers.length,
+      iosCount: platformStats?.iosDevicesCount ?? iosCount,
+      androidCount: platformStats?.androidDevicesCount ?? androidCount,
       pushEnabledCount,
-      totalUsers: users.length,
+      totalUsers: platformStats?.totalUsers ?? users.length,
     };
-  }, [users]);
+  }, [users, platformStats]);
 
   const handleOpenUser = (user: PlatformUser) => {
     setSelectedUser(user);
@@ -386,7 +389,7 @@ export const UsersManagementPage: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Platform Total Users</span>
-            <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{users.length}</div>
+            <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">{metrics.totalUsers}</div>
           </div>
           <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Website Accounts</span>

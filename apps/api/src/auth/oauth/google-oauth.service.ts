@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { generateRefreshToken, hashRefreshToken } from '../crypto';
 import { normalizeRegistrationEmail } from '../registration/email-normalization';
-import { LOGIN_SESSION_TTL_MS } from '../login';
+import { AccountSuspendedError, LOGIN_SESSION_TTL_MS } from '../login';
 import {
   GoogleAccountEmailConflictError,
   GoogleAuthenticationFailedError,
@@ -153,6 +153,9 @@ export class GoogleOAuthService {
         providerSubject: claims.subject,
       });
       user = existingIdentity.user;
+      if (user.isSuspended) {
+        throw new AccountSuspendedError(user.suspendReason);
+      }
     } else {
       // Case B: no identity yet, but this email already belongs to an
       // existing DomainPulse account -- never auto-link, never auto-merge,
@@ -376,6 +379,9 @@ export class GoogleOAuthService {
           providerSubject: claims.subject,
         });
         user = existingIdentity.user;
+        if (user.isSuspended) {
+          throw new AccountSuspendedError(user.suspendReason);
+        }
       } else {
         const emailOwner =
           await this.identityStore.findUserByNormalizedEmail(normalizedEmail);
@@ -429,6 +435,11 @@ export class GoogleOAuthService {
 
       return { mobileRedirectUri, exchangeCode };
     } catch (err) {
+      if (err instanceof AccountSuspendedError) {
+        const errWithUri = err as AccountSuspendedError & { mobileRedirectUri?: string };
+        errWithUri.mobileRedirectUri = mobileRedirectUri;
+        throw errWithUri;
+      }
       if (err instanceof GoogleAccountEmailConflictError) {
         const errWithUri = err as GoogleAccountEmailConflictError & { mobileRedirectUri?: string };
         errWithUri.mobileRedirectUri = mobileRedirectUri;

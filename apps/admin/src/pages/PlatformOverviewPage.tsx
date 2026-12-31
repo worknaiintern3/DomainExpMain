@@ -93,7 +93,7 @@ export const PlatformOverviewPage: React.FC = () => {
       </div>
 
       {/* Primary KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {/* Total Users */}
         <Link
           to="/users?tab=all"
@@ -194,22 +194,6 @@ export const PlatformOverviewPage: React.FC = () => {
           </div>
         </Link>
 
-        {/* System Uptime & Nodes */}
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Availability</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <IconActivity size={16} />
-            </div>
-          </div>
-          <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5">
-            {stats.systemHealth.uptime}
-          </div>
-          <div className="flex items-center justify-between mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-            <span>Latency: {stats.systemHealth.apiLatency}</span>
-            <span className="text-emerald-500 font-bold">Optimal</span>
-          </div>
-        </div>
       </div>
 
       {/* Engagement Comparison: Web vs Mobile */}
@@ -398,33 +382,37 @@ export const PlatformOverviewPage: React.FC = () => {
         </div>
 
         {/* Live Admin Audit Activity */}
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <IconActivity size={16} className="text-emerald-500" />
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 overflow-hidden min-w-0">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 min-w-0 truncate">
+              <IconActivity size={16} className="text-emerald-500 shrink-0" />
               Recent Platform Audit Events
             </h2>
-            <Link to="/audit-logs" className="text-xs text-blue-500 font-semibold hover:underline">
+            <Link to="/audit-logs" className="text-xs text-blue-500 font-semibold hover:underline whitespace-nowrap shrink-0">
               Full Audit Trail →
             </Link>
           </div>
 
           <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-            {stats.recentAuditLogs.map((log) => (
-              <div key={log.id} className="py-2.5 flex items-start justify-between">
-                <div>
-                  <span className="font-semibold text-slate-900 dark:text-white font-mono text-[11px]">
-                    {log.action}
+            {stats.recentAuditLogs.length === 0 ? (
+              <p className="py-4 text-center text-slate-400">No recent audit events.</p>
+            ) : (
+              stats.recentAuditLogs.map((log) => (
+                <div key={log.id} className="py-2.5 flex items-start justify-between gap-3 min-w-0">
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <span className="font-semibold text-slate-900 dark:text-white font-mono text-[11px] break-all">
+                      {log.action}
+                    </span>
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5 break-all line-clamp-2">
+                      {typeof log.details === 'string' ? log.details : JSON.stringify(log.details)}
+                    </p>
+                  </div>
+                  <span className="text-slate-400 text-[10px] whitespace-nowrap font-mono shrink-0 pt-0.5">
+                    {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
-                    {log.details}
-                  </p>
                 </div>
-                <span className="text-slate-400 text-[10px] whitespace-nowrap font-mono ml-4">
-                  {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

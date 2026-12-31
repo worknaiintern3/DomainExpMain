@@ -14,13 +14,15 @@ export const MobileAppearancePage: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     adminClient
       .getConfig()
       .then(setConfig)
-      .catch(() => {})
+      .catch((err: any) => {
+        setToast({ type: 'error', text: err?.message || 'Failed to load appearance configuration' });
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -29,18 +31,18 @@ export const MobileAppearancePage: React.FC = () => {
     try {
       setIsSaving(true);
       const updated = await adminClient.updateConfig({
-        appName: config.appName,
-        logoUrl: config.logoUrl || null,
-        primaryColor: config.primaryColor,
-        secondaryColor: config.secondaryColor,
-        maintenanceMessage: config.maintenanceMessage || null,
+        appName: config.appName.trim(),
+        logoUrl: config.logoUrl?.trim() || null,
+        primaryColor: config.primaryColor.trim(),
+        secondaryColor: config.secondaryColor.trim(),
+        maintenanceMessage: config.maintenanceMessage?.trim() || null,
       });
       setConfig(updated);
-      setToast('Appearance settings saved and pushed to mobile client');
-      setTimeout(() => setToast(null), 3000);
-    } catch {
-      setToast('Failed to update appearance settings');
-      setTimeout(() => setToast(null), 3000);
+      setToast({ type: 'success', text: 'Appearance settings saved and pushed to mobile client' });
+      setTimeout(() => setToast(null), 4000);
+    } catch (err: any) {
+      setToast({ type: 'error', text: err?.message || 'Failed to update appearance settings' });
+      setTimeout(() => setToast(null), 5000);
     } finally {
       setIsSaving(false);
     }
@@ -63,9 +65,15 @@ export const MobileAppearancePage: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+        <div
+          className={`p-4 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+            toast.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <IconCheckCircle size={16} />
-          {toast}
+          {toast.text}
         </div>
       )}
 

@@ -269,16 +269,17 @@ export class AdminClient {
   }
 
   async revokeUserSessions(id: string): Promise<{ success: boolean; message: string }> {
-    return request<{ success: boolean; message: string }>(`${API_PREFIX}/users/${id}/revoke-sessions`, {
+    return request<{ success: boolean; message: string }>(`${API_PREFIX}/users/${encodeURIComponent(id)}/revoke-sessions`, {
       method: 'POST',
+      body: JSON.stringify({}),
     });
   }
 
   async sendUserNotification(
     id: string,
     payload: { title: string; message: string; channel?: string },
-  ): Promise<{ success: boolean }> {
-    return request<{ success: boolean }>(`${API_PREFIX}/users/${id}/notify`, {
+  ): Promise<{ success: boolean; sentCount?: number; failureCount?: number; devicesCount?: number; error?: string }> {
+    return request<{ success: boolean; sentCount?: number; failureCount?: number; devicesCount?: number; error?: string }>(`${API_PREFIX}/users/${encodeURIComponent(id)}/notify`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -288,8 +289,8 @@ export class AdminClient {
     title: string;
     message: string;
     platform?: string;
-  }): Promise<{ success: boolean; recipientsCount?: number; devicesCount?: number }> {
-    return request<{ success: boolean; recipientsCount?: number; devicesCount?: number }>(
+  }): Promise<{ success: boolean; recipientsCount?: number; devicesCount?: number; sentCount?: number; failureCount?: number }> {
+    return request<{ success: boolean; recipientsCount?: number; devicesCount?: number; sentCount?: number; failureCount?: number }>(
       `${API_PREFIX}/users/broadcast`,
       {
         method: 'POST',
@@ -383,14 +384,14 @@ export class AdminClient {
   }
 
   async updateAnnouncement(id: string, input: Partial<CreateMobileAnnouncementRequest>): Promise<MobileAnnouncement> {
-    return request<MobileAnnouncement>(`${API_PREFIX}/mobile/announcements/${id}`, {
+    return request<MobileAnnouncement>(`${API_PREFIX}/mobile/announcements/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(input),
     });
   }
 
   async deleteAnnouncement(id: string): Promise<void> {
-    await request(`${API_PREFIX}/mobile/announcements/${id}`, {
+    await request(`${API_PREFIX}/mobile/announcements/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   }
@@ -412,7 +413,10 @@ export class AdminClient {
     return request(`${API_PREFIX}/support/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' });
   }
   async markAllAdminNotificationsRead(): Promise<{ success: boolean }> {
-    return request(`${API_PREFIX}/support/notifications/read-all`, { method: 'POST' });
+    return request(`${API_PREFIX}/support/notifications/read-all`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   }
 
   // Subscription & Billing Plans

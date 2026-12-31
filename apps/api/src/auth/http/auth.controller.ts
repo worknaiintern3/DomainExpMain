@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -28,7 +29,7 @@ import {
   AuthenticatedIdentityNotFoundError,
   IdentityService,
 } from '../identity';
-import { InvalidCredentialsError } from '../login';
+import { AccountSuspendedError, InvalidCredentialsError } from '../login';
 import {
   GoogleAccountAlreadyConnectedError,
   GoogleAccountEmailConflictError,
@@ -163,6 +164,9 @@ export class AuthController {
         user: toPublicUser(result.user),
       };
     } catch (error) {
+      if (error instanceof AccountSuspendedError) {
+        throw new ForbiddenException(error.message);
+      }
       if (error instanceof InvalidCredentialsError) {
         throw new UnauthorizedException('Invalid email or password');
       }
@@ -200,6 +204,9 @@ export class AuthController {
         user: toPublicUser(result.user),
       };
     } catch (error) {
+      if (error instanceof AccountSuspendedError) {
+        throw new ForbiddenException(error.message);
+      }
       if (error instanceof GoogleAccountEmailConflictError) {
         // Exact locked copy (multi-login delta) -- this is the `detail`
         // field the frontend renders verbatim. Now that Connect Google
@@ -288,7 +295,11 @@ export class AuthController {
     } catch (error: any) {
       const redirectBase = error?.mobileRedirectUri as string | undefined;
       const errCode =
-        error instanceof GoogleAccountEmailConflictError ? 'email_exists' : 'auth_failed';
+        error instanceof AccountSuspendedError
+          ? 'account_suspended'
+          : error instanceof GoogleAccountEmailConflictError
+          ? 'email_exists'
+          : 'auth_failed';
       if (redirectBase) {
         return reply.code(302).redirect(appendParam(redirectBase, 'error', errCode));
       }

@@ -21,8 +21,8 @@ export interface WebServerItem {
   id: string;
   name: string;
   host: string;
-  status: 'healthy' | 'degraded' | 'offline' | 'archived';
-  uptimePercent: number;
+  status: string;
+  uptimePercent: number | null;
   lastSeenAt?: string;
   createdAt?: string;
   workspaceId?: string;

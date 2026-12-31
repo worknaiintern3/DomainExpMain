@@ -85,35 +85,59 @@ export const WebServersPage: React.FC = () => {
                 <tr>
                   <th className="py-3.5 px-6">Server Node</th>
                   <th className="py-3.5 px-4">Host IP / FQDN</th>
+                  <th className="py-3.5 px-4">Provider / OS</th>
                   <th className="py-3.5 px-4">Owner Account</th>
                   <th className="py-3.5 px-4">Status</th>
                   <th className="py-3.5 px-4">Uptime SLA</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
-                {servers.map((srv) => (
+                {servers.map((srv) => {
+                  const st = String(srv.status || 'unknown').toLowerCase();
+                  const isHealthy = st === 'healthy' || st === 'active' || st === 'online' || st === 'operational';
+                  const isWarn = st === 'warning' || st === 'degraded';
+                  const isDown = st === 'down' || st === 'offline' || st === 'critical' || st === 'error';
+                  const badgeClass = isHealthy
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                    : isWarn
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
+                    : isDown
+                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                  const dotClass = isHealthy ? 'bg-emerald-500' : isWarn ? 'bg-amber-500' : isDown ? 'bg-rose-500' : 'bg-slate-400';
+                  const label = isHealthy ? 'Operational' : st === 'unknown' ? 'Tracked' : st.charAt(0).toUpperCase() + st.slice(1);
+                  return (
                   <tr key={srv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-4 px-6 font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <IconServer size={16} className="text-cyan-500" />
-                      <span>{srv.name}</span>
+                    <td className="py-4 px-6 font-bold text-slate-900 dark:text-white">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <IconServer size={16} className="text-cyan-500 shrink-0" />
+                        <span className="truncate">{srv.name}</span>
+                      </div>
                     </td>
-                    <td className="py-4 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                    <td className="py-4 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {srv.host}
                     </td>
-                    <td className="py-4 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      {srv.ownerEmail || 'Unknown'}
+                    <td className="py-4 px-4 text-[11px] text-slate-600 dark:text-slate-300">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">{(srv as any).providerLabel || 'Manual'}</div>
+                      <div className="text-[10px] text-slate-400">{(srv as any).operatingSystem || 'Unknown OS'}</div>
                     </td>
-                    <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        Operational
+                    <td className="py-4 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                      {srv.ownerEmail || 'Unassigned'}
+                    </td>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${badgeClass}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
+                        {label}
                       </span>
                     </td>
-                    <td className="py-4 px-4">
-                      <span className="font-bold text-slate-800 dark:text-slate-200">{srv.uptimePercent}%</span>
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        {typeof srv.uptimePercent === 'number' ? `${srv.uptimePercent}%` : '—'}
+                      </span>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

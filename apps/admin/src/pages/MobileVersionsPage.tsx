@@ -7,13 +7,15 @@ export const MobileVersionsPage: React.FC = () => {
   const [versions, setVersions] = useState<MobileAppVersion[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     adminClient
       .getVersions()
       .then(setVersions)
-      .catch(() => {})
+      .catch((err: any) => {
+        setToast({ type: 'error', text: err?.message || 'Failed to load app version policies' });
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -33,17 +35,17 @@ export const MobileVersionsPage: React.FC = () => {
     try {
       setIsSaving(true);
       await adminClient.updateVersion(platform, {
-        minimumVersion: v.minimumVersion,
-        latestVersion: v.latestVersion,
+        minimumVersion: v.minimumVersion.trim(),
+        latestVersion: v.latestVersion.trim(),
         forceUpdate: v.forceUpdate,
-        updateUrl: v.updateUrl || null,
-        releaseNotes: v.releaseNotes || null,
+        updateUrl: v.updateUrl?.trim() || null,
+        releaseNotes: v.releaseNotes?.trim() || null,
       });
-      setToast(`Version policies updated for ${platform.toUpperCase()}`);
+      setToast({ type: 'success', text: `Version policies updated for ${platform.toUpperCase()}` });
       setTimeout(() => setToast(null), 3000);
-    } catch {
-      setToast(`Failed to save version policies for ${platform}`);
-      setTimeout(() => setToast(null), 3000);
+    } catch (err: any) {
+      setToast({ type: 'error', text: err?.message || `Failed to save version policies for ${platform}` });
+      setTimeout(() => setToast(null), 5000);
     } finally {
       setIsSaving(false);
     }
@@ -66,9 +68,15 @@ export const MobileVersionsPage: React.FC = () => {
       </div>
 
       {toast && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+        <div
+          className={`p-4 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+            toast.type === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
           <IconCheckCircle size={16} />
-          {toast}
+          {toast.text}
         </div>
       )}
 
