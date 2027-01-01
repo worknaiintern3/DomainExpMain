@@ -135,7 +135,6 @@ export const ServerDetailPage: React.FC = () => {
           <div className="flex items-center gap-unit-sm"><span className="material-symbols-outlined text-[20px] text-primary">account_tree</span><h2 className="text-headline-sm font-semibold text-on-surface">Inventory context</h2></div>
           <div className="rounded-lg border border-outline-variant/20 bg-surface-container-low p-unit-sm"><p className="text-caption-xs text-secondary">Provider mapping</p><p className="mt-1 break-words text-body-sm font-semibold text-on-surface">{providerLabel}</p></div>
           <div className="rounded-lg border border-outline-variant/20 bg-surface-container-low p-unit-sm"><p className="text-caption-xs text-secondary">Inventory lifecycle</p><div className="mt-unit-xs"><InventoryState state={server.inventoryState} /></div></div>
-          <Link className="text-label-md font-semibold text-primary hover:underline" to="/infrastructure-map">Open infrastructure map →</Link>
         </aside>
       </div>
 

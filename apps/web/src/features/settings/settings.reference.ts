@@ -95,7 +95,6 @@ export const LANDING_PAGE_OPTIONS: ReadonlyArray<{ value: LandingPage; label: st
   { value: '/alerts', label: 'Alerts & Monitoring' },
   { value: '/activities', label: 'Recent Activity' },
   { value: '/notifications', label: 'Notifications' },
-  { value: '/infrastructure-map', label: 'Infrastructure Map' },
   { value: '/google-play', label: 'Google Play Console' },
   { value: '/play-store', label: 'Play Store' },
 ];

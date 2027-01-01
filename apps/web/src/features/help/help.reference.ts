@@ -48,15 +48,6 @@ export const QUICK_START_STEPS: QuickStartStep[] = [
   },
   {
     step: 5,
-    title: 'Review relationships in Infrastructure Map',
-    description:
-      'Inspect the complete end-to-end dependency graph connecting emails, accounts, domains, servers, websites, and projects.',
-    targetRoute: '/infrastructure-map',
-    targetLabel: 'Infrastructure Map',
-    icon: 'hub',
-  },
-  {
-    step: 6,
     title: 'Review stored expiry / SSL / DNS risks',
     description:
       'Examine upcoming domain expiration dates, SSL certificate renewal windows, and DNS resolution classifications.',
@@ -65,7 +56,7 @@ export const QUICK_START_STEPS: QuickStartStep[] = [
     icon: 'notifications',
   },
   {
-    step: 7,
+    step: 6,
     title: 'Use Find Domain and Price Comparison',
     description:
       'Explore available names across preferred TLDs and benchmark multi-year registrar renewal economics.',
@@ -302,21 +293,6 @@ export const FEATURE_GUIDES: FeatureGuideItem[] = [
     targetLabel: 'Open Alerts & Monitoring',
   },
   {
-    id: 'infrastructure-map',
-    title: 'Infrastructure Map',
-    subtitle: 'Interactive dependency topology visualization',
-    icon: 'hub',
-    summary:
-      'Explore stored dependency chains, relationship paths and high mapping-density infrastructure.',
-    keyPoints: [
-      'Visual topology graph with node filtering by entity type',
-      'Highlight critical risk chains and mapping dependencies across portfolio',
-      'Side-drawer entity inspector with quick metadata navigation',
-    ],
-    targetRoute: '/infrastructure-map',
-    targetLabel: 'Open Infrastructure Map',
-  },
-  {
     id: 'settings-data-management',
     title: 'Settings & Data Management',
     subtitle: 'Portfolio preferences, import/export, and backup tools',
@@ -386,7 +362,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'faq-link-email-to-provider',
     question: 'How do I link an email to a provider account?',
     answer:
-      'Navigate to Accounts & Emails, open the provider account detail view, and select the administrative email address from your registered email inventory. This establishes the ownership link in the Infrastructure Map.',
+      'Navigate to Accounts & Emails, open the provider account detail view, and select the administrative email address from your registered email inventory. This establishes the ownership link for the account.',
     category: 'Relationships',
     tags: ['accounts', 'emails', 'workflow'],
   },
@@ -394,7 +370,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'faq-map-website-to-vps',
     question: 'How do I map a website to a VPS?',
     answer:
-      'In Websites & Apps, open the target website drawer and assign the host VPS instance from your server inventory. The Infrastructure Map will automatically reflect the hosting dependency chain.',
+      'In Websites & Apps, open the target website drawer and assign the host VPS instance from your server inventory to track the hosting dependency.',
     category: 'Relationships',
     tags: ['websites', 'servers', 'vps'],
   },
@@ -503,14 +479,6 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
       'Ensure CSV files include a lowercase "domain" column header. Ensure JSON matches the schema format with valid ISO date strings.',
     commandSnippet: 'head -n 5 domains_export.csv',
     severity: 'error',
-  },
-  {
-    id: 'trouble-unlinked-chain',
-    title: 'Unlinked Infrastructure Chain',
-    symptom: 'Asset appears disconnected in Infrastructure Map.',
-    resolution:
-      'Open the entity inspector and assign the upstream provider account or host compute node to restore topology continuity.',
-    severity: 'info',
   },
 ];
 

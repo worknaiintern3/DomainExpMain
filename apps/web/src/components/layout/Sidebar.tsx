@@ -29,7 +29,6 @@ const BASE_MAIN_NAV_ITEMS: NavItem[] = [
   { id: 'alerts', label: 'Alerts & Monitoring', path: '/alerts', icon: 'notifications' },
   { id: 'activities', label: 'Recent Activity', path: '/activities', icon: 'history' },
   { id: 'notifications', label: 'Notifications', path: '/notifications', icon: 'notifications_active' },
-  { id: 'infrastructure-map', label: 'Infrastructure Map', path: '/infrastructure-map', icon: 'hub' },
 ];
 
 const BOTTOM_NAV_ITEMS: NavItem[] = [

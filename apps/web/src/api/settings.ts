@@ -20,7 +20,6 @@ export type LandingPage =
   | '/alerts'
   | '/activities'
   | '/notifications'
-  | '/infrastructure-map'
   | '/google-play'
   | '/play-store';
 

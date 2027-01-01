@@ -27,7 +27,6 @@ const SEARCH_ITEMS: SearchEntry[] = [
   { title: 'Alerts & Monitoring', category: 'Navigation', path: '/alerts', icon: 'notifications', subtext: 'Future monitoring preview' },
   { title: 'Recent Activity', category: 'Navigation', path: '/activities', icon: 'history', subtext: 'Alerts, reminders, and inventory changes' },
   { title: 'Notifications', category: 'Navigation', path: '/notifications', icon: 'notifications_active', subtext: 'Expiry reminders and delivery preferences' },
-  { title: 'Infrastructure Map', category: 'Navigation', path: '/infrastructure-map', icon: 'hub', subtext: 'Workspace relationship inventory' },
   { title: 'Settings', category: 'Navigation', path: '/settings', icon: 'settings', subtext: 'Local interface preferences' },
   { title: 'Help & Support', category: 'Navigation', path: '/support', icon: 'help', subtext: 'Documentation and guides' },
 ];

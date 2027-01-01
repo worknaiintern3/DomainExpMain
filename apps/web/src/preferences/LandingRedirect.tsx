@@ -19,5 +19,7 @@ export const LandingRedirect: React.FC = () => {
     );
   }
 
-  return <Navigate to={status === 'ready' ? general.defaultLandingPage : '/overview'} replace />;
+  const savedTarget = status === 'ready' ? general.defaultLandingPage : '/overview';
+  const target = (savedTarget as string) === '/infrastructure-map' ? '/overview' : savedTarget;
+  return <Navigate to={target} replace />;
 };

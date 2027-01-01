@@ -26,7 +26,6 @@ const ROUTE_LABELS: Record<string, string> = {
   '/notifications': 'Notifications',
   '/play-store': 'Play Store',
   '/domain-intelligence': 'Domain Intelligence',
-  '/infrastructure-map': 'Infrastructure Map',
   '/settings': 'Settings',
   '/help': 'Help & Support',
   '/support': 'Help & Support',

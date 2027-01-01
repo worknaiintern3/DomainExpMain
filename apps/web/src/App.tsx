@@ -21,7 +21,6 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { PlayStoreSearchPage } from './pages/PlayStoreSearchPage';
-import { InfrastructureMapPage } from './pages/InfrastructureMapPage';
 import { LoginPage } from './pages/LoginPage';
 import { MobileAdminPage } from './pages/MobileAdminPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -83,7 +82,6 @@ export const App: React.FC = () => (
             <Route path="/activities" element={<ActivitiesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/mobile-admin" element={<MobileAdminPage />} />
-            <Route path="/infrastructure-map" element={<InfrastructureMapPage />} />
             <Route path="/security" element={<SecurityPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<SupportPage />} />
